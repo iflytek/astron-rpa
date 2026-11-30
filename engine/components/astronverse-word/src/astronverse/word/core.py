@@ -5,6 +5,7 @@ from functools import wraps
 
 from astronverse.word import FileExistenceType
 from astronverse.word.error import *
+from astronverse.word.error import FILE_OVERWRITE_ERROR_FORMAT
 
 
 class IDocumentCore(ABC):
@@ -79,8 +80,15 @@ class IDocumentCore(ABC):
     def handle_existence(file_path, exist_type):
         # 文件存在时的处理方式
         if exist_type == FileExistenceType.OVERWRITE:
-            # 覆盖已存在文件，直接返回文件路径
-            # os.remove(file_path)
+            # 先删除旧文件：旧文件仍在 Word 中打开时，SaveAs 只会抛出难以理解的 COM 错误
+            if os.path.exists(file_path):
+                try:
+                    os.remove(file_path)
+                except OSError as e:
+                    raise BaseException(
+                        FILE_OVERWRITE_ERROR_FORMAT.format(file_path),
+                        f"无法覆盖已存在的文件：{e}",
+                    ) from e
             return file_path
         elif exist_type == FileExistenceType.RENAME:
             if os.path.exists(file_path):
