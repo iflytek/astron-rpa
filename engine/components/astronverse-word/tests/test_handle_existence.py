@@ -1,35 +1,65 @@
 import os
+from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from astronverse.word import FileExistenceType
-from astronverse.word.core import IDocumentCore
+from astronverse.word.core_win import WordDocumentCore
 from astronverse.word.error import BaseException
 
-
-def test_overwrite_removes_the_existing_file(tmp_path):
-    existing = tmp_path / "a.docx"
-    existing.write_text("old")
-
-    path = IDocumentCore.handle_existence(str(existing), FileExistenceType.OVERWRITE)
-
-    assert path == str(existing)
-    assert not existing.exists()
+OLD_CONTENT = b"old document \x00\xff"
 
 
-def test_overwrite_reports_a_file_it_cannot_remove(tmp_path, monkeypatch):
-    existing = tmp_path / "a.docx"
-    existing.write_text("old")
+@pytest.fixture
+def target(tmp_path):
+    path = tmp_path / "a.docx"
+    path.write_bytes(OLD_CONTENT)
+    return path
 
-    def remove_locked(_path):
+
+def create_overwriting(monkeypatch, target, save):
+    """Run WordDocumentCore.create with OVERWRITE, using `save` as the document's SaveAs."""
+    doc = Mock()
+    doc.SaveAs.side_effect = save
+    word = Mock()
+    word.Documents.Add.return_value = doc
+    monkeypatch.setattr(WordDocumentCore, "word_application_instance", word)
+    WordDocumentCore.create(str(target.parent), target.name, exist_handle_type=FileExistenceType.OVERWRITE)
+    return doc
+
+
+def save_new_content(**kwargs):
+    Path(kwargs["FileName"]).write_bytes(b"new document")
+
+
+def test_overwrite_replaces_the_existing_file(monkeypatch, target):
+    doc = create_overwriting(monkeypatch, target, save_new_content)
+
+    doc.SaveAs.assert_called_once_with(FileName=str(target))
+    assert target.read_bytes() == b"new document"
+    assert list(target.parent.iterdir()) == [target]
+
+
+def test_failed_save_keeps_the_existing_file_byte_for_byte(monkeypatch, target):
+    def fail(**kwargs):
+        Path(kwargs["FileName"]).write_bytes(b"partial")
+        raise OSError("disk full")
+
+    with pytest.raises(RuntimeError):
+        create_overwriting(monkeypatch, target, fail)
+
+    assert target.read_bytes() == OLD_CONTENT
+    assert list(target.parent.iterdir()) == [target]
+
+
+def test_file_in_use_is_kept_with_a_readable_error(monkeypatch, target):
+    def replace_locked(_src, _dst):
         raise PermissionError("The process cannot access the file")
 
-    monkeypatch.setattr(os, "remove", remove_locked)
+    monkeypatch.setattr(os, "replace", replace_locked)
 
     with pytest.raises(BaseException):
-        IDocumentCore.handle_existence(str(existing), FileExistenceType.OVERWRITE)
+        create_overwriting(monkeypatch, target, save_new_content)
 
-
-def test_overwrite_without_an_existing_file_returns_the_path(tmp_path):
-    path = tmp_path / "a.docx"
-
-    assert IDocumentCore.handle_existence(str(path), FileExistenceType.OVERWRITE) == str(path)
+    assert target.read_bytes() == OLD_CONTENT
+    assert list(target.parent.iterdir()) == [target]

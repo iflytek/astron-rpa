@@ -1,6 +1,8 @@
 import os
 import re
+import tempfile
 from abc import ABC
+from contextlib import contextmanager
 from functools import wraps
 
 from astronverse.word import FileExistenceType
@@ -77,18 +79,41 @@ class IDocumentCore(ABC):
         return False
 
     @staticmethod
+    @contextmanager
+    def keep_until_saved(file_path):
+        """把已存在的文件先挪到同目录的备份，保存成功后删除备份，保存失败则原样还原。
+
+        文件被占用时挪不动，原文件保持不变并抛出可读的错误。
+        """
+        if not os.path.exists(file_path):
+            yield
+            return
+
+        fd, backup_path = tempfile.mkstemp(
+            dir=os.path.dirname(file_path), prefix=os.path.basename(file_path) + ".", suffix=".bak"
+        )
+        os.close(fd)
+        try:
+            os.replace(file_path, backup_path)
+        except OSError as e:
+            os.remove(backup_path)
+            raise BaseException(
+                FILE_OVERWRITE_ERROR_FORMAT.format(file_path),
+                f"无法覆盖已存在的文件：{e}",
+            ) from e
+
+        try:
+            yield
+        except Exception:
+            os.replace(backup_path, file_path)
+            raise
+        os.remove(backup_path)
+
+    @staticmethod
     def handle_existence(file_path, exist_type):
         # 文件存在时的处理方式
         if exist_type == FileExistenceType.OVERWRITE:
-            # 先删除旧文件：旧文件仍在 Word 中打开时，SaveAs 只会抛出难以理解的 COM 错误
-            if os.path.exists(file_path):
-                try:
-                    os.remove(file_path)
-                except OSError as e:
-                    raise BaseException(
-                        FILE_OVERWRITE_ERROR_FORMAT.format(file_path),
-                        f"无法覆盖已存在的文件：{e}",
-                    ) from e
+            # 旧文件在保存时由 keep_until_saved 替换
             return file_path
         elif exist_type == FileExistenceType.RENAME:
             if os.path.exists(file_path):
