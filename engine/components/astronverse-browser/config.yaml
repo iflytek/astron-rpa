@@ -174,3 +174,11 @@ atomic:
     icon: file-upload-web
     path:
     - /atomicTree/web/web.file
+  BrowserDialog.click_dialog:
+    icon: click-element-web
+    path:
+    - /atomicTree/web/web.dialog
+  BrowserDialog.input_dialog:
+    icon: fill-input-web
+    path:
+    - /atomicTree/web/web.dialog

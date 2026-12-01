@@ -1353,5 +1353,49 @@
       "funcDesc": "该网页的标签页ID",
       "resDesc": "整数"
     }
+  },
+  "BrowserDialog.click_dialog": {
+    "title": "点击网页对话框",
+    "comment": "等待并点击 @{browser_obj} 中文本为 @{button_text} 的网页原生对话框(alert/confirm/prompt)按钮",
+    "inputList": {
+      "browser_obj": {
+        "title": "浏览器对象",
+        "tip": "目标 Chrome、Edge 或 Firefox 窗口的浏览器对象；目前仅支持 Windows。"
+      },
+      "button_text": {
+        "title": "按钮文本",
+        "tip": "精确匹配按钮名称，例如“确定”“取消”“OK”或“Cancel”。"
+      },
+      "timeout": {
+        "title": "等待时间（秒）",
+        "tip": "等待弹窗及指定按钮的最长时间。"
+      }
+    }
+  },
+  "BrowserDialog.input_dialog": {
+    "title": "输入网页对话框",
+    "comment": "等待网页原生对话框(prompt)并向输入框写入 @{text}，可选地自动点击 @{button_text}",
+    "inputList": {
+      "browser_obj": {
+        "title": "浏览器对象",
+        "tip": "目标 Chrome、Edge 或 Firefox 窗口的浏览器对象；目前仅支持 Windows。"
+      },
+      "text": {
+        "title": "输入文本",
+        "tip": "写入 prompt 输入框的文本；允许为空，不会自动点击按钮。"
+      },
+      "timeout": {
+        "title": "等待时间（秒）",
+        "tip": "等待 prompt 及其输入框的最长时间。"
+      },
+      "auto_click": {
+        "title": "输入后自动点击",
+        "tip": "输入完成后自动点击指定按钮。关闭时只输入文本，不提交。"
+      },
+      "button_text": {
+        "title": "自动点击按钮文本",
+        "tip": "自动点击开启后显示；精确匹配按钮名称，例如“确定”“OK”或“Cancel”。"
+      }
+    }
   }
 }
