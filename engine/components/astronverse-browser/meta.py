@@ -8,6 +8,7 @@ from astronverse.actionlib.tree import treeMg
 from astronverse.actionlib.types import typesMg
 from astronverse.baseline.config.config import load_config
 from astronverse.browser.browser import Browser
+from astronverse.browser.browser_dialog import BrowserDialog
 from astronverse.browser.browser_element import BrowserElement
 from astronverse.browser.browser_script import BrowserScript
 from astronverse.browser.browser_software import BrowserSoftware
@@ -22,6 +23,7 @@ if __name__ == "__main__":
     atomicMg.register(BrowserElement, version=version)
     atomicMg.register(BrowserSoftware, version=version)
     atomicMg.register(BrowserScript, version=version)
+    atomicMg.register(BrowserDialog, version=version)
     atomicMg.meta("meta.json")
     base_meta: dict = json.loads(pathlib.Path("meta.json").read_text(encoding="utf-8"))
 

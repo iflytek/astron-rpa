@@ -25,6 +25,7 @@ TREE_FRAME: dict[str, any] = {
                 {"key": "web.cookie", "atomics": []},
                 {"key": "web.page", "atomics": []},
                 {"key": "web.file", "atomics": []},
+                {"key": "web.dialog", "atomics": []}
             ],
         },
         {
@@ -155,6 +156,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "web.cookie": "Cookie",
         "web.page": "网页操作",
         "web.file": "网页文件",
+        "web.dialog": "浏览器对话框",
         "desktop.window": "窗口操作",
         "SAP": "SAP自动化",
         "document.PDF": "PDF",
@@ -210,6 +212,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "web.cookie": "Cookie",
         "web.page": "Page Operations",
         "web.file": "Web File",
+        "web.dialog": "Browser Dialog",
         "desktop.window": "Window Operations",
         "SAP": "SAP Automation",
         "document.PDF": "PDF",
