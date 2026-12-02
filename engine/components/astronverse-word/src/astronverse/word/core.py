@@ -7,7 +7,7 @@ from functools import wraps
 
 from astronverse.word import FileExistenceType
 from astronverse.word.error import *
-from astronverse.word.error import FILE_OVERWRITE_ERROR_FORMAT
+from astronverse.word.error import FILE_OVERWRITE_ERROR_FORMAT, FILE_RESTORE_ERROR_FORMAT
 
 
 class IDocumentCore(ABC):
@@ -104,8 +104,15 @@ class IDocumentCore(ABC):
 
         try:
             yield
-        except Exception:
-            os.replace(backup_path, file_path)
+        except Exception as save_error:
+            try:
+                os.replace(backup_path, file_path)
+            except OSError as restore_error:
+                # 目标仍被占用、还原不了：原件只剩备份，告诉用户去哪里找
+                raise BaseException(
+                    FILE_RESTORE_ERROR_FORMAT.format(backup_path),
+                    f"保存失败且无法还原原文件：{restore_error}",
+                ) from save_error
             raise
         os.remove(backup_path)
 

@@ -52,6 +52,31 @@ def test_failed_save_keeps_the_existing_file_byte_for_byte(monkeypatch, target):
     assert list(target.parent.iterdir()) == [target]
 
 
+def test_failed_restore_names_the_backup_that_holds_the_original(monkeypatch, target):
+    def fail(**kwargs):
+        Path(kwargs["FileName"]).write_bytes(b"partial")
+        raise OSError("disk full")
+
+    real_replace = os.replace
+
+    def replace_then_target_locked(src, dst):
+        # Moving the original aside works; moving it back finds the target locked.
+        if str(dst) == str(target):
+            raise PermissionError("The process cannot access the file")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace_then_target_locked)
+
+    with pytest.raises(BaseException) as raised:
+        create_overwriting(monkeypatch, target, fail)
+
+    (backup,) = [p for p in target.parent.iterdir() if p != target]
+    assert backup.read_bytes() == OLD_CONTENT
+    assert str(backup) in raised.value.code.message
+    # The save error stays attached, so the reason the save failed isn't lost
+    assert "disk full" in str(raised.value.__cause__)
+
+
 def test_file_in_use_is_kept_with_a_readable_error(monkeypatch, target):
     def replace_locked(_src, _dst):
         raise PermissionError("The process cannot access the file")
