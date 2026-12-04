@@ -25,7 +25,7 @@ TREE_FRAME: dict[str, any] = {
                 {"key": "web.cookie", "atomics": []},
                 {"key": "web.page", "atomics": []},
                 {"key": "web.file", "atomics": []},
-                {"key": "web.dialog", "atomics": []}
+                {"key": "web.dialog", "atomics": []},
             ],
         },
         {
