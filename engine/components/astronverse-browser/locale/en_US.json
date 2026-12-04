@@ -1353,5 +1353,49 @@
       "funcDesc": "The ID of the current tab",
       "resDesc": "Int"
     }
+  },
+  "BrowserDialog.click_dialog": {
+    "title": "Click web dialog",
+    "comment": "Wait for and click a native web dialog (alert/confirm/prompt) button named @{button_text} in @{browser_obj}",
+    "inputList": {
+      "browser_obj": {
+        "title": "Browser object",
+        "tip": "Browser object for the target Chrome, Edge, or Firefox window; Windows only."
+      },
+      "button_text": {
+        "title": "Button text",
+        "tip": "Exact button name, such as “确定”, “取消”, “OK”, or “Cancel”."
+      },
+      "timeout": {
+        "title": "Timeout (seconds)",
+        "tip": "Maximum time to wait for the dialog and button."
+      }
+    }
+  },
+  "BrowserDialog.input_dialog": {
+    "title": "Input web dialog",
+    "comment": "Wait for a native prompt, enter @{text}, and optionally click @{button_text}",
+    "inputList": {
+      "browser_obj": {
+        "title": "Browser object",
+        "tip": "Browser object for the target Chrome, Edge, or Firefox window; Windows only."
+      },
+      "text": {
+        "title": "Input text",
+        "tip": "Text to write into the prompt input; may be empty and does not click a button."
+      },
+      "timeout": {
+        "title": "Timeout (seconds)",
+        "tip": "Maximum time to wait for a prompt and its input."
+      },
+      "auto_click": {
+        "title": "Click after input",
+        "tip": "Click a specified button after entering text. When disabled, only enter text."
+      },
+      "button_text": {
+        "title": "Auto-click button text",
+        "tip": "Shown when click after input is enabled; exact button name such as “确定”, “OK”, or “Cancel”."
+      }
+    }
   }
 }

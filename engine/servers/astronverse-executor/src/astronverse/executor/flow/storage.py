@@ -160,7 +160,7 @@ class HttpStorage(IStorage):
             return []
 
         res = self.__http__(
-            "/api/robot/atom-new/list",
+            "/core/meta/list",
             None,
             {
                 "keys": atom_list,
