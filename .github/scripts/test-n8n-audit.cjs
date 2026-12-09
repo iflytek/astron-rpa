@@ -194,11 +194,11 @@ for (const name of ["zod", "@n8n/expression-runtime", "n8n-workflow"]) {
 test("expires at the declared UTC boundary", () => {
   const { lock, report } = fixture();
   assert.equal(
-    evaluate(report, lock, 1, Date.parse("2026-11-10T23:59:59.999Z")).deferred,
+    evaluate(report, lock, 1, Date.parse("2027-03-09T23:59:59.999Z")).deferred,
     3,
   );
   assert.throws(() =>
-    evaluate(report, lock, 1, Date.parse("2026-11-11T00:00:00Z")),
+    evaluate(report, lock, 1, Date.parse("2027-03-10T00:00:00Z")),
   );
 });
 

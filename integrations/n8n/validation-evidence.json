@@ -1,6 +1,50 @@
 {
   "scope": "n8n MCP community node; dated controlled validation of the framework, capabilities and same-host deployment topologies",
   "recordConvention": "Dated controlled validation only. Historical counts, failures, pending cleanup and support limits apply to their recorded artifact/date, not automatically to a later candidate.",
+  "dependencyAuditRenewal": {
+    "date": "2026-12-09",
+    "baselineCommit": "3583c668",
+    "scope": "Development dependency audit renewal; fixable findings upgraded, residual Zod 3 chain re-reviewed",
+    "toolchain": {
+      "node": "22.22.0",
+      "npm": "10.9.4",
+      "registry": "https://registry.npmjs.org/"
+    },
+    "registryNote": "The machine default npm mirror does not implement the audit endpoint; audit calls were pinned to the official registry",
+    "upgrades": {
+      "typescript-eslint": { "from": "8.46.1", "to": "8.75.0" },
+      "cross-spawn": { "from": "7.0.6", "to": "7.1.2" },
+      "hono": { "from": "4.13.14", "to": "4.13.24" },
+      "@hono/node-server": { "from": "2.1.1", "to": "2.1.11" }
+    },
+    "fullAudit": {
+      "before": { "info": 0, "low": 0, "moderate": 9, "high": 3, "critical": 1, "total": 13 },
+      "after": { "info": 0, "low": 0, "moderate": 0, "high": 3, "critical": 0, "total": 3 }
+    },
+    "productionAudit": { "info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0, "total": 0 },
+    "residualChain": ["zod@3.25.76", "@n8n/expression-runtime@0.27.1", "n8n-workflow@2.36.4"],
+    "upstreamRecheck": {
+      "n8nWorkflowLatest": { "version": "3.5.2", "peerDependencies": { "zod": "3.25.76" } },
+      "expressionRuntimeLatest": { "version": "1.5.2", "dependencies": { "zod": "3.25.76" } },
+      "zodLatest3": "3.25.76",
+      "advisoryFixedIn": ">=4.6.6"
+    },
+    "policy": {
+      "advisory": "GHSA-mrhx-c7xc-m3w5",
+      "expiresAtUtc": "2027-03-10T00:00:00.000Z",
+      "revisitBy": "2027-03-09",
+      "scope": "Isolated synthetic regression CI only; release and installed-host audits unchanged",
+      "conditions": [
+        "Exact advisory and transitive chains",
+        "Exact affected-package set, paths, versions and dev=true lockfile flags",
+        "No new findings or severity changes",
+        "Valid report schema/counts matching npm exit status",
+        "No process, network or registry error"
+      ],
+      "dependencyVersionsChanged": true
+    },
+    "notExecuted": ["npm audit fix --force", "eslint@10", "n8n-workflow@3", "global Zod override"]
+  },
   "ciAuditPolicyValidation": {
     "date": "2026-10-27",
     "baselineCommit": "0424ffe82a7d111bddd7ade94e669d77f5ba3763",
