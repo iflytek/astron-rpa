@@ -123,7 +123,7 @@ class Param(IParam):
         if need_eval:
             return "+".join(f"str({p})" for p in pieces), need_eval
         else:
-            return "".join(pieces), need_eval, need_eval
+            return "".join(pieces), need_eval
 
     def parse_param(self, i: dict, token=None, gv: dict = None) -> InputParam:
         name = i.get("name", i.get("key"))
