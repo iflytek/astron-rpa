@@ -1,14 +1,19 @@
 "use strict";
 
 // Regression CI only. Local release:check and publish-n8n retain strict audits.
-// No compatible Zod 3 fix is published; a Zod 4 override changes n8n's schema
-// semantics. Revisit this finite synthetic-test exception by 2026-11-10.
+// Re-reviewed 2026-12-09: every fixable finding was upgraded (typescript-eslint
+// 8.75.0, cross-spawn 7.1.2, hono 4.13.24, @hono/node-server 2.1.11) and
+// `npm audit --omit=dev` reports zero findings. The remaining
+// GHSA-mrhx-c7xc-m3w5 chain is development-only: n8n-workflow (latest 3.5.2)
+// still declares peer dependency zod 3.25.76, no Zod 3 fix is published (the
+// advisory is fixed in >=4.6.6), and a Zod 4 override changes n8n's schema
+// semantics. Revisit this finite synthetic-test exception by 2027-03-09.
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const ADVISORY = "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5";
-const EXPIRES = "2026-11-11T00:00:00.000Z";
+const EXPIRES = "2027-03-10T00:00:00.000Z";
 const FIXTURE = {
   zod: { version: "3.25.76", via: [ADVISORY] },
   "@n8n/expression-runtime": { version: "0.27.1", via: ["zod"] },
