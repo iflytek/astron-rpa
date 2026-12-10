@@ -1360,7 +1360,7 @@
     "inputList": {
       "browser_obj": {
         "title": "Browser object",
-        "tip": "Browser object for the target Chrome, Edge, or Firefox window; Windows only."
+        "tip": "Browser object for the target Chrome, Edge, Firefox, 360 Extreme Browser X, or 360 Safe Browser window; Windows only."
       },
       "button_text": {
         "title": "Button text",
@@ -1378,7 +1378,7 @@
     "inputList": {
       "browser_obj": {
         "title": "Browser object",
-        "tip": "Browser object for the target Chrome, Edge, or Firefox window; Windows only."
+        "tip": "Browser object for the target Chrome, Edge, Firefox, 360 Extreme Browser X, or 360 Safe Browser window; Windows only."
       },
       "text": {
         "title": "Input text",
@@ -1395,6 +1395,26 @@
       "button_text": {
         "title": "Auto-click button text",
         "tip": "Shown when click after input is enabled; exact button name such as “确定”, “OK”, or “Cancel”."
+      }
+    }
+  },
+  "BrowserDialog.get_dialog_message": {
+    "title": "Get web dialog message",
+    "comment": "Wait for an alert, confirm, or prompt in @{browser_obj}, then return its message as @{dialog_message}",
+    "inputList": {
+      "browser_obj": {
+        "title": "Browser object",
+        "tip": "Browser object for the target Chrome, Edge, Firefox, 360 Extreme Browser X, or 360 Safe Browser window; Windows only."
+      },
+      "timeout": {
+        "title": "Timeout (seconds)",
+        "tip": "Maximum time to wait for the native web dialog."
+      }
+    },
+    "outputList": {
+      "dialog_message": {
+        "title": "Dialog message",
+        "tip": "Message text displayed by the browser native web dialog."
       }
     }
   }

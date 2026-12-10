@@ -10,6 +10,10 @@ class DialogError(RuntimeError):
     """A dialog could not be identified or operated unambiguously."""
 
 
+class DialogMessageUnavailable(DialogError):
+    """A visible dialog exposes no readable message text."""
+
+
 def _value(control, attribute, default=None):
     """Read a UIA property without aborting a scan when a node is stale."""
     try:
@@ -64,6 +68,14 @@ def _visible(node):
     return not bool(_value(node, "IsOffscreen", True))
 
 
+def _message_text(node):
+    """Return the stripped name of a visible, named TextControl, else None."""
+    if _value(node, "ControlTypeName", "") != "TextControl" or not _visible(node):
+        return None
+    text = str(_value(node, "Name", "") or "").strip()
+    return text or None
+
+
 def _unique_controls(controls):
     unique = []
     seen = set()
@@ -90,6 +102,40 @@ class _DialogAdapter:
 
     def _button_scope(self, dialog):
         raise NotImplementedError
+
+    def message(self, dialog):
+        """Return the message text displayed by the native web dialog.
+
+        Chrome/Edge expose it as a Label TextControl under MessageBoxView and
+        Firefox as a TextControl under dialogRow. Window/RootView names and the
+        Firefox origin pane are captions, not the message, so only TextControl
+        nodes inside the dialog subtree are considered.
+
+        A message can be split into several sibling Label nodes (for example
+        multi-line alert text in Chrome/Edge BoxLayoutView), so every readable
+        TextControl sharing the first match's parent is joined in tree order.
+        """
+        for node, ancestors in _walk(dialog.content, max_depth=8):
+            # The dialog container itself is not the message; only its descendants are.
+            if not ancestors:
+                continue
+            if _message_text(node) is None:
+                continue
+            parts = [text for text in map(_message_text, _children(ancestors[-1])) if text is not None]
+            # The parent listing can be stale; never lose the node we already matched.
+            return "\n".join(parts) if parts else _message_text(node)
+        # Chrome/Edge prompt dialogs expose no message Label: the prompt text is the
+        # accessible Name of the Textfield EditControl. Its Value is user input and
+        # is intentionally not read.
+        for node, ancestors in _walk(dialog.content, max_depth=8):
+            if not ancestors:
+                continue
+            if _value(node, "ControlTypeName", "") != "EditControl" or not _visible(node):
+                continue
+            text = str(_value(node, "Name", "") or "").strip()
+            if text:
+                return text
+        raise DialogMessageUnavailable("网页原生对话框没有可读取的内容")
 
     def click(self, dialog, button_text):
         import uiautomation as auto
@@ -250,6 +296,30 @@ class FirefoxDialogAdapter(_DialogAdapter):
     def _button_scope(self, dialog):
         return dialog.client
 
+    def message(self, dialog):
+        """Return the named GroupControl under dialogRow as the dialog message.
+
+        Firefox exposes the message as a GroupControl Name under dialogRow; a
+        TextControl child exists only for some texts (long messages have none).
+        The system-font-size pane Name ("file:// 页面称：") is the origin caption.
+        """
+        for row, ancestors in _walk(dialog.content, max_depth=8):
+            if not ancestors or _value(row, "ClassName", "") != "dialogRow":
+                continue
+            for node, _ in _walk(row, max_depth=4):
+                if node is row or _value(node, "ControlTypeName", "") != "GroupControl" or not _visible(node):
+                    continue
+                text = str(_value(node, "Name", "") or "").strip()
+                if text:
+                    return text
+        return super().message(dialog)
+
+
+class Chrome360SEDialogAdapter(ChromeDialogAdapter):
+    """360 Safe Browser uses the Chrome dialog shape under a 360se6_Frame window."""
+
+    root_class = "360se6_Frame"
+
 
 # Other browsers need verified adapters implementing root_class/find/_button_scope.
 # Never fall back to window-wide OK button searches, which can select page UI.
@@ -257,6 +327,9 @@ DIALOG_ADAPTERS = {
     "chrome": ChromeDialogAdapter,
     "edge": EdgeDialogAdapter,
     "firefox": FirefoxDialogAdapter,
+    # 360 browsers are Chromium based and are handled with the Chrome dialog shape.
+    "360se": Chrome360SEDialogAdapter,
+    "360ChromeX": ChromeDialogAdapter,
 }
 
 
@@ -264,7 +337,9 @@ def window_identity(browser):
     if sys.platform != "win32":
         raise DialogError("网页原生弹窗处理目前仅支持 Windows")
     if browser is None or browser.browser_type.value not in DIALOG_ADAPTERS:
-        raise DialogError("该浏览器尚未适配网页原生弹窗；目前支持 Chrome、Edge 和 Firefox")
+        raise DialogError(
+            "该浏览器尚未适配网页原生弹窗；目前支持 Chrome、Edge、Firefox、360 极速浏览器和 360 安全浏览器"
+        )
     control = browser.browser_control
     if control is None or not control.NativeWindowHandle:
         raise DialogError("浏览器对象没有可用的窗口句柄")
@@ -289,11 +364,27 @@ def _focus_root(root):
         pass
 
 
+_OPERATIONS = {
+    "click": lambda adapter, dialog, text: adapter.click(dialog, text),
+    "input": lambda adapter, dialog, text: adapter.input(dialog, text),
+    "message": lambda adapter, dialog, _text: adapter.message(dialog),
+}
+
+# Only message hands a value back to the caller; click and input report success.
+_VALUE_RESULTS = {"message"}
+
+_TIMEOUT_MESSAGES = {
+    "click": "等待网页弹窗或匹配按钮超时：",
+    "input": "等待网页输入弹窗超时",
+    "message": "等待网页原生对话框内容超时",
+}
+
+
 def run_dialog(browser, timeout, operation, text):
     validate_timeout(timeout)
     if not isinstance(text, str):
         raise ValueError("按钮文本或输入内容必须是字符串")
-    if operation not in ("click", "input"):
+    if operation not in _OPERATIONS:
         raise ValueError("未知网页弹窗操作")
     if operation == "click":
         text = text.strip()
@@ -303,7 +394,7 @@ def run_dialog(browser, timeout, operation, text):
     import uiautomation as auto
 
     adapter = DIALOG_ADAPTERS[identity[2]]()
-    operate = adapter.click if operation == "click" else adapter.input
+    operate = _OPERATIONS[operation]
     deadline = time.monotonic() + timeout
     last_error = None
     _focus_root(_root(auto, identity))
@@ -314,8 +405,13 @@ def run_dialog(browser, timeout, operation, text):
             break
         if dialog is not None:
             try:
-                if operate(dialog, text):
-                    return
+                result = operate(adapter, dialog, text)
+                if operation in _VALUE_RESULTS or result:
+                    return result
+            except DialogMessageUnavailable:
+                # The dialog is already visible, so an unreadable message will not
+                # improve by waiting; report it instead of spending the timeout.
+                raise
             except DialogError as error:
                 # UIA trees can expose the dialog before its controls are
                 # refreshed. Retry transient lookup/interaction failures until
@@ -325,10 +421,7 @@ def run_dialog(browser, timeout, operation, text):
         if remaining <= 0:
             break
         time.sleep(min(0.1, remaining))
-    if operation == "click":
-        error = "等待网页弹窗或匹配按钮超时：" + text
-    else:
-        error = "等待网页输入弹窗超时"
+    error = _TIMEOUT_MESSAGES[operation] + (text if operation == "click" else "")
     if last_error is not None:
         raise TimeoutError(f"{error}（最后一次 UIA 原因：{last_error}）") from last_error
     raise TimeoutError(error)

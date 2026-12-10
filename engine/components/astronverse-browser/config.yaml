@@ -182,3 +182,7 @@ atomic:
     icon: fill-input-web
     path:
     - /atomicTree/web/web.dialog
+  BrowserDialog.get_dialog_message:
+    icon: get-webpage-title
+    path:
+    - /atomicTree/web/web.dialog

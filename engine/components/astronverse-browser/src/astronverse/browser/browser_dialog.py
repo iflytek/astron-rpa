@@ -7,13 +7,23 @@ from astronverse.browser.core.dialog import run_dialog
 
 
 class BrowserDialog:
-    """Windows Chrome/Edge/Firefox native dialog button and input operations."""
+    """Windows Chrome/Edge/Firefox/360 native dialog button and input operations."""
 
     @staticmethod
     @atomicMg.atomic("BrowserDialog", inputList=[atomicMg.param("timeout", required=False)])
     def click_dialog(browser_obj: Browser, button_text: str = "确定", timeout: float = 10):
         """按按钮文本精确匹配并点击网页原生弹窗按钮。"""
         run_dialog(browser_obj, timeout, "click", button_text)
+
+    @staticmethod
+    @atomicMg.atomic(
+        "BrowserDialog",
+        inputList=[atomicMg.param("timeout", required=False)],
+        outputList=[atomicMg.param("dialog_message", types="Str")],
+    )
+    def get_dialog_message(browser_obj: Browser, timeout: float = 10) -> str:
+        """Return the message text of the current alert, confirm, or prompt dialog."""
+        return run_dialog(browser_obj, timeout, "message", "")
 
     @staticmethod
     @atomicMg.atomic(

@@ -1360,7 +1360,7 @@
     "inputList": {
       "browser_obj": {
         "title": "浏览器对象",
-        "tip": "目标 Chrome、Edge 或 Firefox 窗口的浏览器对象；目前仅支持 Windows。"
+        "tip": "目标 Chrome、Edge、Firefox、360 极速浏览器或 360 安全浏览器窗口的浏览器对象；目前仅支持 Windows。"
       },
       "button_text": {
         "title": "按钮文本",
@@ -1378,7 +1378,7 @@
     "inputList": {
       "browser_obj": {
         "title": "浏览器对象",
-        "tip": "目标 Chrome、Edge 或 Firefox 窗口的浏览器对象；目前仅支持 Windows。"
+        "tip": "目标 Chrome、Edge、Firefox、360 极速浏览器或 360 安全浏览器窗口的浏览器对象；目前仅支持 Windows。"
       },
       "text": {
         "title": "输入文本",
@@ -1395,6 +1395,26 @@
       "button_text": {
         "title": "自动点击按钮文本",
         "tip": "自动点击开启后显示；精确匹配按钮名称，例如“确定”“OK”或“Cancel”。"
+      }
+    }
+  },
+  "BrowserDialog.get_dialog_message": {
+    "title": "获取网页对话框内容",
+    "comment": "等待并读取 @{browser_obj} 中 alert、confirm 或 prompt 对话框的内容文本，输出至 @{dialog_message}",
+    "inputList": {
+      "browser_obj": {
+        "title": "浏览器对象",
+        "tip": "目标 Chrome、Edge、Firefox、360 极速浏览器或 360 安全浏览器窗口的浏览器对象；目前仅支持 Windows。"
+      },
+      "timeout": {
+        "title": "等待时间（秒）",
+        "tip": "等待网页原生对话框出现的最长时间。"
+      }
+    },
+    "outputList": {
+      "dialog_message": {
+        "title": "对话框内容",
+        "tip": "返回浏览器原生网页对话框显示的内容文本。"
       }
     }
   }
