@@ -177,7 +177,10 @@ async function processFrames(tab: chrome.tabs.Tab, framePath: number[], p: Point
  *          or the original `activeElement` if no iframe nesting is detected.
  */
 export async function getIframeElement(p: Point, activeElement: ElementInfo) {
-  const tab = await Tabs.getActiveTab()
+  const tab = activeElement.tabId === undefined ? await Tabs.getActiveTab() : await Tabs.get(activeElement.tabId)
+  if (tab?.id === undefined) {
+    return activeElement
+  }
   const frames = await Tabs.getAllFrames(tab.id)
   const iframeElementInfo = JSON.parse(JSON.stringify(activeElement))
 

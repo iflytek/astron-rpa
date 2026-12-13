@@ -26,84 +26,45 @@ import {
   shadowRootElement,
 } from './element'
 import { currentFrameInfo, loadIframe, tagFrames } from './iframe'
-import { keepServiceWorkerAlive, notifyContentLoaded, sendElementData } from './message'
+import { keepServiceWorkerAlive, notifyContentLoaded, notifyHoveredFrame } from './message'
 import { elementChangeWatcher } from './watcher'
 
-let timeoutId
-let deepTimeoutId
 let highlightTime = 0
 const frontCheckEnabled = false
-let deepSearchEnabled = false
-/**
- * Handles a mouse event to locate and process a DOM element at the event's coordinates.
- *
- * This function attempts to find the element under the mouse pointer using `findElementByPoint`.
- * If no element is found, it falls back to the event's target. If the element contains a shadow root,
- * it further searches within the shadow DOM using `shadowRootElement`. The function then formats
- * the element's information and sends it for further processing, optionally highlighting the element.
- *
- * @param ev - The mouse event containing the coordinates to search for the element.
- * @param docu - The document or shadow root context in which to search for the element.
- * @param _extra - Additional data (unused in this function).
- */
-function findElement(ev: MouseEvent, docu: Document | ShadowRoot, _extra) {
-  if (typeof findElementByPoint !== 'function') {
-    return
+let hover: { point: Point, target: HTMLElement, movedAt: number } | undefined
+let frameNotification: ReturnType<typeof setTimeout> | undefined
+
+function rememberHover(event: MouseEvent, target: HTMLElement) {
+  const now = performance.now()
+  hover = { point: { x: event.clientX, y: event.clientY }, target, movedAt: now }
+  clearTimeout(frameNotification)
+  frameNotification = setTimeout(() => {
+    void notifyHoveredFrame(performance.timeOrigin + now).catch(() => {})
+  }, ELEMENT_SEARCH_TRIGGER)
+}
+
+function describeHoveredElement() {
+  if (!hover || document.hidden) {
+    return null
   }
-  const { clientX: x, clientY: y } = ev
-  let element = findElementByPoint({ x, y }, deepSearchEnabled, docu)
-  if (!element) {
-    element = ev.target as HTMLElement
-  }
+  const { point, target, movedAt } = hover
+  const deep = performance.now() - movedAt >= DEEP_SEARCH_TRIGGER
+  let element = findElementByPoint(point, deep) ?? (target.isConnected ? target : null)
+  let root: Document | ShadowRoot = document
   let shadowPath = ''
   let shadowDirs: ElementDirectory[] = []
 
   if (element?.shadowRoot) {
-    const shadowRoot = element?.shadowRoot
-    const shadowElementPath = getNthCssSelector(element)
-    const result = shadowRootElement({ x, y }, shadowRoot, shadowElementPath)
-    if (result) {
+    const shadowRoot = element.shadowRoot
+    const result = shadowRootElement(point, shadowRoot, getNthCssSelector(element), [], false)
+    if (result.element) {
       element = result.element
       shadowPath = result.path
       shadowDirs = result.dirs
+      root = shadowRoot
     }
-    docu = shadowRoot
   }
-  if (element) {
-    const elementData = formatElementInfo(element, docu, shadowPath, shadowDirs)
-    sendElementData(elementData)
-    frontCheckEnabled && highlightElements([element])
-  }
-}
-
-/**
- * Handles mouse movement events to trigger element search logic with debouncing.
- *
- * This function clears any existing search timeouts, then sets a new timeout to
- * perform a shallow element search after a short delay (`ELEMENT_SEARCH_TRIGGER`).
- * After the shallow search, it sets another timeout to perform a deep element search
- * after a longer delay (`DEEP_SEARCH_TRIGGER`). The deep search is enabled by toggling
- * the `deepSearchEnabled` flag.
- *
- * @param ev - The mouse event that triggered the listener.
- * @param docu - The document or shadow root context in which to search for elements.
- * @param extra - Additional data to pass to the element search functions.
- */
-function moveListener(ev: MouseEvent, docu: Document | ShadowRoot, extra) {
-  timeoutId && clearTimeout(timeoutId)
-  deepTimeoutId && clearTimeout(deepTimeoutId)
-
-  timeoutId = setTimeout(() => {
-    findElement(ev, docu, extra)
-    clearTimeout(timeoutId)
-
-    deepTimeoutId = setTimeout(() => {
-      deepSearchEnabled = true
-      findElement(ev, docu, extra)
-      deepSearchEnabled = false
-      clearTimeout(deepTimeoutId)
-    }, DEEP_SEARCH_TRIGGER)
-  }, ELEMENT_SEARCH_TRIGGER)
+  return element ? formatElementInfo(element, root, shadowPath, shadowDirs, false) : null
 }
 
 /**
@@ -113,11 +74,12 @@ function moveListener(ev: MouseEvent, docu: Document | ShadowRoot, extra) {
  * @param target - The document or shadow root context in which the element resides.
  * @param shadowPath - (Optional) The CSS selector path representing the shadow DOM hierarchy.
  * @param shadowDirs - (Optional) An array of element directories representing the shadow DOM structure.
+ * @param minimizeXPath - Whether to test shorter XPath candidates against the page.
  * @returns An object containing various properties describing the element, such as selectors, directories, tag, text, bounding rectangle, URL, and shadow root status.
  */
-function formatElementInfo(element: HTMLElement, target: Document | ShadowRoot, shadowPath = '', shadowDirs: ElementDirectory[] = []) {
+function formatElementInfo(element: HTMLElement, target: Document | ShadowRoot, shadowPath = '', shadowDirs: ElementDirectory[] = [], minimizeXPath = true) {
   const cssSelector = getNthCssSelector(element)
-  const pathDirs = getElementDirectory(element)
+  const pathDirs = getElementDirectory(element, minimizeXPath)
   const xpath = Utils.generateXPath(pathDirs) // generate xpath based on pathDirs
   const selector = shadowPath ? `${shadowPath}>$shadow$>${cssSelector}` : cssSelector
   const dirs = shadowDirs.length > 0 ? shadowDirs.concat([{ tag: '$shadow$', checked: true, value: '$shadow$', attrs: [] }], pathDirs) : pathDirs
@@ -207,6 +169,8 @@ function dispatchMouseSequence(
 
 const ContentHandler = {
   ele: {
+    captureHoveredElement: () => Utils.success(describeHoveredElement()),
+
     getElement: async (data: ElementInfo, isSelf = false, atomRun = false): Promise<null | HTMLElement[]> => {
       const { matchTypes, filterVisible = false } = data
       const isScrollFind = matchTypes && matchTypes.includes('scrollPosition') && !isSelf && !atomRun
@@ -1112,7 +1076,7 @@ const ContentHandler = {
           }
           tagFrames()
         }
-        const iframeInfo = formatElementInfo(iframeEle, document)
+        const iframeInfo = formatElementInfo(iframeEle, document, '', [], false)
         return { ...iframeInfo, nextPos, iframeContentRect }
       }
     },
@@ -1223,4 +1187,4 @@ window.handleSync = handleSync
 window.RpaExtGetElement = RpaExtGetElement
 // @ts-expect-error Mount to window
 window.currentFrameInfo = currentFrameInfo
-export { ContentHandler, dispatchMouseSequence, formatElementInfo, handle, moveListener }
+export { ContentHandler, dispatchMouseSequence, formatElementInfo, handle, rememberHover }

@@ -1,5 +1,5 @@
 /** @format */
-import { handle, moveListener } from './content/contentInject'
+import { handle, rememberHover } from './content/contentInject'
 
 chrome.runtime.onMessage.addListener((message, _sender, senderResponse) => {
   const handleMessage = async () => {
@@ -27,14 +27,11 @@ window.addEventListener(
       console.log('[Astron Debug] 事件来自其他窗口，已过滤')
       return
     }
-    const target = event.target as HTMLElement
-    if (!target || !document.contains(target)) {
+    const target = event.target
+    if (!(target instanceof Element) || target.ownerDocument !== document || !target.isConnected) {
       return
     }
-    if (target.ownerDocument !== document) {
-      return
-    }
-    moveListener(event, document, '')
+    rememberHover(event, target as HTMLElement)
   },
   true,
 )

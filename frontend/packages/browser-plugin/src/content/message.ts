@@ -26,11 +26,8 @@ function sendToBackground(message) {
   })
 }
 
-export function sendElementData(elementData) {
-  sendToBackground({
-    type: 'element',
-    data: elementData,
-  })
+export function notifyHoveredFrame(hoveredAt: number) {
+  return sendToBackground({ type: 'hoveredFrame', hoveredAt })
 }
 
 export function requestFrame() {
