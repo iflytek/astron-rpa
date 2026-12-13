@@ -9,19 +9,24 @@ import { getSimilarElement, isSameIdStart } from './similar'
 import { Tabs } from './tab'
 import { WindowControl } from './window'
 
-globalThis.activeElement = null
+interface HoveredFrame {
+  tabId: number
+  frameId: number
+  hoveredAt: number
+}
 
-function contentMessageHandler(request: { type: string, data?: any }, sender: chrome.runtime.MessageSender, _sendResponse: (args: any) => void) {
-  if (request.type === 'element' && sender.tab) {
-    const info = {
-      tabTitle: sender.tab.title,
-      tabUrl: sender.tab.url,
-      // favIconUrl: sender.tab.favIconUrl,// different in chrome and firefox
-      isFrame: sender.frameId !== 0,
-      frameId: sender.frameId,
-      tabId: sender.tab.id,
+let hoveredFrame: HoveredFrame | undefined
+
+function contentMessageHandler(request: { type: string, hoveredAt?: number }, sender: chrome.runtime.MessageSender, _sendResponse: (args: any) => void) {
+  if (request.type === 'hoveredFrame' && sender.tab?.id !== undefined && typeof request.hoveredAt === 'number') {
+    if (!hoveredFrame || request.hoveredAt >= hoveredFrame.hoveredAt) {
+      hoveredFrame = {
+        tabId: sender.tab.id,
+        frameId: sender.frameId ?? 0,
+        hoveredAt: request.hoveredAt,
+      }
     }
-    globalThis.activeElement = { ...request.data, ...info }
+    _sendResponse(true)
   }
   if (request.type === 'requestFrameId' && sender.tab) {
     _sendResponse(sender.frameId)
@@ -36,6 +41,43 @@ function contentMessageHandler(request: { type: string, data?: any }, sender: ch
   //   sendNativeMessage(request.data);
   // }
   return true
+}
+
+async function getHoveredElement(): Promise<ElementInfo | null> {
+  const frame = hoveredFrame
+  if (!frame) {
+    return null
+  }
+  try {
+    const tab = await Tabs.get(frame.tabId)
+    if (!tab?.active) {
+      return null
+    }
+    const result = await Tabs.sendTabFrameMessage(frame.tabId, { key: 'captureHoveredElement', data: {} }, frame.frameId)
+    if (!result?.data || result.code !== StatusCode.SUCCESS || hoveredFrame?.tabId !== frame.tabId || hoveredFrame.frameId !== frame.frameId) {
+      return null
+    }
+    return {
+      ...result.data,
+      tabTitle: tab.title,
+      tabUrl: tab.url,
+      tabId: frame.tabId,
+      frameId: frame.frameId,
+      isFrame: frame.frameId !== 0,
+    }
+  }
+  catch {
+    // The pointer can stay over a frame while that frame navigates or disappears.
+    return null
+  }
+}
+
+async function useHoveredElement(params: ElementParams) {
+  const element = await getHoveredElement()
+  if (element) {
+    params.data = element
+  }
+  return !!element
 }
 
 const Handlers = {
@@ -257,21 +299,23 @@ const Handlers = {
   elementHandler() {
     return {
       async getElement(params) {
-        const activeElement = globalThis.activeElement
-        if (activeElement && activeElement.isFrame) {
-          const { x, y } = params.data
-          if (!x || !y) {
-            return Utils.success(activeElement)
-          }
+        const activeElement = await getHoveredElement()
+        const { x, y } = params.data ?? {}
+        if (activeElement?.isFrame && Number.isFinite(x) && Number.isFinite(y)) {
           const result = await getIframeElement({ x, y }, activeElement)
           return Utils.success(result)
         }
         return Utils.success(activeElement)
       },
       async getOuterHTML(params) {
+        let activeElement: ElementInfo | null = null
         try {
           const result = await Handlers.elementHandler().getElement(params)
-          params.data = result?.data || globalThis.activeElement
+          activeElement = result.data
+          if (!activeElement) {
+            return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
+          }
+          params.data = activeElement
           const { tab, frameId } = await findTabAndFrame({ ...params })
           const htmlResult = await Tabs.sendTabFrameMessage(tab.id, params, frameId)
           const mergedInfo = { ...params.data, ...htmlResult.data }
@@ -279,8 +323,7 @@ const Handlers = {
         }
         catch (error) {
           log.error('getOuterHTML error: ', error)
-          const elementInfo = globalThis.activeElement
-          return Utils.success(elementInfo)
+          return Utils.success(activeElement)
         }
       },
       async handleInContent(params: ElementParams) {
@@ -346,7 +389,10 @@ const Handlers = {
       },
 
       async similarElement(params: ElementParams) {
-        let activeElement = globalThis.activeElement
+        let activeElement = await getHoveredElement()
+        if (!activeElement) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
+        }
         const { tabUrl } = params.data
         let activeTab = await Tabs.getActiveTab()
         if (!activeTab) {
@@ -424,8 +470,8 @@ const Handlers = {
       },
 
       async elementIsTable(params: ElementParams) {
-        if (!params.data.xpath) {
-          params.data = globalThis.activeElement
+        if (!params.data.xpath && !await useHoveredElement(params)) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
         }
         const res = await Handlers.elementHandler().handleInContent(params)
         const isTable = !!res.data
@@ -434,8 +480,8 @@ const Handlers = {
       },
 
       async tableDataBatch(params: ElementParams) {
-        if (!('xpath' in params.data)) {
-          params.data = globalThis.activeElement
+        if (!('xpath' in params.data) && !await useHoveredElement(params)) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
         }
         const res = await Handlers.elementHandler().handleInContent(params)
         const values = res.data?.values || []
@@ -445,8 +491,8 @@ const Handlers = {
       },
 
       async tableColumnDataBatch(params: ElementParams) {
-        if (!('xpath' in params.data)) {
-          params.data = globalThis.activeElement
+        if (!('xpath' in params.data) && !await useHoveredElement(params)) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
         }
         const res = await Handlers.elementHandler().handleInContent(params)
         const value = res.data?.value || []
@@ -456,8 +502,8 @@ const Handlers = {
       },
 
       async similarBatch(params: ElementParams) {
-        if (!('xpath' in params.data)) {
-          params.data = globalThis.activeElement
+        if (!('xpath' in params.data) && !await useHoveredElement(params)) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
         }
         if ('batchType' in params.data && ['similar', 'similarAdd'].includes(params.data.batchType)) {
           const res = await Handlers.elementHandler().similarElement(params)
@@ -474,8 +520,8 @@ const Handlers = {
       },
 
       async tableHeaderBatch(params: ElementParams) {
-        if (!('xpath' in params.data)) {
-          params.data = globalThis.activeElement
+        if (!('xpath' in params.data) && !await useHoveredElement(params)) {
+          return Utils.fail(ErrorMessage.ELEMENT_NOT_FOUND, StatusCode.ELEMENT_NOT_FOUND)
         }
         const res = await Handlers.elementHandler().handleInContent(params)
         return res

@@ -456,7 +456,7 @@ function getShadowElementsBySelector(selector: string) {
  * @param dirs - An array of `ElementDirectory` objects representing the directory structure and attributes.
  * @returns The updated array of `ElementDirectory` objects with potentially modified 'index' attribute states.
  */
-function rebuildDirectory(originElement: HTMLElement, dirs: ElementDirectory[]) {
+function rebuildDirectory(originElement: HTMLElement, dirs: ElementDirectory[], minimizeXPath: boolean) {
   const idIndex = dirs.findLastIndex(dir => dir.attrs.some(attr => attr.name === 'id' && attr.checked))
   for (let i = dirs.length - 1; i >= 0; i--) {
     const dir = dirs[i]
@@ -464,6 +464,9 @@ function rebuildDirectory(originElement: HTMLElement, dirs: ElementDirectory[]) 
       // try to uncheck dir.checked
       dir.checked = false
       dir.attrs.forEach(attr => attr.checked = false)
+    }
+    if (!minimizeXPath || !dir.checked) {
+      continue
     }
     // try to uncheck index attr
     const tryUncheckAttr = (attrName: string) => {
@@ -488,17 +491,18 @@ function rebuildDirectory(originElement: HTMLElement, dirs: ElementDirectory[]) 
  * The directory is built from the element up to the root or until a unique identifier is found.
  *
  * @param element - The target HTMLElement for which to generate the directory.
+ * @param minimizeXPath - Whether to evaluate shorter XPath candidates. The picker keeps positional predicates to avoid these document searches.
  * @returns An array of `ElementDirectory` objects, each describing an ancestor element and its relevant attributes.
  */
-export function getElementDirectory(element: HTMLElement): ElementDirectory[] {
+export function getElementDirectory(element: HTMLElement, minimizeXPath = true): ElementDirectory[] {
   if (!element)
     return []
   const originElement = element
   const elementDirectory = []
   while (element) {
-    const id = getAttr(element, 'id')
+    const id = element.getAttribute('id')
     const className = pickClass(element)
-    const type = getAttr(element, 'type')
+    const type = element.getAttribute('type')
     const text = getNodeText(element)
     let tagName = getSupportTag(element.tagName.toLowerCase())
     let index = getElementIndex(element)
@@ -546,11 +550,11 @@ export function getElementDirectory(element: HTMLElement): ElementDirectory[] {
     const attributes = { tag: tagName, checked: true, value: tagName, attrs }
     elementDirectory.unshift(attributes)
     element = element.parentElement
-    if (element && element.tagName.toLowerCase() === 'body') {
-      return rebuildDirectory(originElement, elementDirectory)
+    if (minimizeXPath && element?.tagName.toLowerCase() === 'body') {
+      break
     }
   }
-  return rebuildDirectory(originElement, elementDirectory)
+  return rebuildDirectory(originElement, elementDirectory, minimizeXPath)
 }
 
 /**
@@ -832,19 +836,20 @@ export function findElementByPoint(target: Point, deep = false, docu: Document |
  * @param shadowRoot - The root `ShadowRoot` to start the search from.
  * @param shadowPath - (Optional) The accumulated CSS selector path for shadow DOM traversal.
  * @param shadowDirs - (Optional) The accumulated array of `ElementDirectory` objects for each traversed element.
+ * @param minimizeXPath - Whether to evaluate shorter XPath candidates.
  * @returns An object containing:
  *   - `element`: The deepest `HTMLElement` found at the given point.
  *   - `path`: The constructed CSS selector path through shadow DOMs.
  *   - `dirs`: The array of `ElementDirectory` objects for each traversed element.
  */
-export function shadowRootElement(point: Point, shadowRoot: ShadowRoot, shadowPath: string = '', shadowDirs: ElementDirectory[] = []) {
+export function shadowRootElement(point: Point, shadowRoot: ShadowRoot, shadowPath: string = '', shadowDirs: ElementDirectory[] = [], minimizeXPath = true) {
   const { x, y } = point
   const ele = shadowRoot.elementFromPoint(x, y) as HTMLElement
   if (ele && ele.shadowRoot) {
     const shadowNth = `:nth-child(${getNodeNthIndex(ele)})`
     shadowPath = shadowPath ? `${shadowPath}>$shadow$>${getNthCssSelector(ele)}${shadowNth}` : `${getNthCssSelector(ele)}${shadowNth}`
-    shadowDirs = shadowDirs.concat(getElementDirectory(ele))
-    return shadowRootElement(point, ele.shadowRoot, shadowPath, shadowDirs)
+    shadowDirs = shadowDirs.concat(getElementDirectory(ele, minimizeXPath))
+    return shadowRootElement(point, ele.shadowRoot, shadowPath, shadowDirs, minimizeXPath)
   }
   else {
     return {
