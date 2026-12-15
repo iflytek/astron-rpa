@@ -28,6 +28,12 @@ UPLOAD_WINDOW_NO_FIND: ErrorCode = ErrorCode(
     BizCode.LocalErr, _("未弹出上传窗口，可以尝试用模拟人工点击或设置浏览器始终弹出上传窗口")
 )
 SWITCH_TAB_ERROR: ErrorCode = ErrorCode(BizCode.LocalErr, _("切换网页失败，没有找到符合条件的网页"))
+NEW_TAB_TIMEOUT: ErrorCode = ErrorCode(BizCode.LocalErr, _("等待新标签页超时"))
+INVALID_NEW_TAB_TIMEOUT: ErrorCode = ErrorCode(
+    BizCode.LocalErr, _("等待新标签页超时时间无效，必须为大于等于 0 的有限秒数")
+)
+INVALID_NEW_TAB_OPENER: ErrorCode = ErrorCode(BizCode.LocalErr, _("原标签页 ID 无效，必须为正整数"))
+INVALID_NEW_TAB_EXISTING_IDS: ErrorCode = ErrorCode(BizCode.LocalErr, _("已有标签页 ID 列表无效"))
 BROWSER_EXTENSION_INSTALL_ERROR: ErrorCode = ErrorCode(BizCode.LocalErr, _("浏览器插件通信出错，请重试"))
 BROWSER_EXTENSION_ERROR_FORMAT: ErrorCode = ErrorCode(BizCode.LocalErr, _("浏览器插件错误") + ": {}")
 BROWSER_OPEN_TIMEOUT: ErrorCode = ErrorCode(BizCode.LocalErr, _("打开浏览器超时"))

@@ -1,4 +1,5 @@
 import base64
+import math
 import os
 import sys
 import threading
@@ -8,12 +9,62 @@ import requests
 from astronverse.actionlib import AtomicFormType, AtomicFormTypeMeta, AtomicLevel, DynamicsItem
 from astronverse.actionlib.atomic import atomicMg
 from astronverse.actionlib.types import PATH, URL, WebPick
+from astronverse.baseline.logger.logger import logger
 from astronverse.browser import *
 from astronverse.browser.browser import Browser
 from astronverse.browser.core.core_win import BrowserCore
 from astronverse.browser.error import *
 from astronverse.software.software import Software
 from astronverse.browser.core.launcher import BrowserLauncher
+
+
+_EMPTY_TAB_IDS: list = []
+
+
+def _tab_opener_id(tab: dict):
+    return tab.get("openerTabId", tab.get("opener_tab_id"))
+
+
+def _tab_id(tab: dict):
+    tab_id = tab.get("id")
+    if isinstance(tab_id, bool) or not isinstance(tab_id, int) or tab_id <= 0:
+        return None
+    return tab_id
+
+
+def _find_new_tab(tabs: list[dict], opener_tab_id: int, existing_tab_ids=None):
+    """Find the newest tab opened by opener, excluding pre-existing tabs."""
+    excluded = {opener_tab_id}
+    for tab_id in existing_tab_ids or []:
+        if isinstance(tab_id, int) and not isinstance(tab_id, bool):
+            excluded.add(tab_id)
+
+    candidates = []
+    for tab in tabs:
+        tab_id = _tab_id(tab)
+        if tab_id is not None and tab_id not in excluded:
+            candidates.append(tab)
+
+    opened_by_opener = [tab for tab in candidates if _tab_opener_id(tab) == opener_tab_id]
+    if opened_by_opener:
+        return max(opened_by_opener, key=_tab_id)
+
+    opener_tab = next((tab for tab in tabs if _tab_id(tab) == opener_tab_id), None)
+    if opener_tab is None or opener_tab.get("active") is not False:
+        return None
+
+    opener_window_id = opener_tab.get("windowId")
+    active_candidates = []
+    for tab in candidates:
+        if tab.get("active") is not True:
+            continue
+        tab_window_id = tab.get("windowId")
+        if opener_window_id is not None and tab_window_id is not None and tab_window_id != opener_window_id:
+            continue
+        active_candidates.append(tab)
+    if not active_candidates:
+        return None
+    return max(active_candidates, key=_tab_id)
 
 
 class BrowserSoftware:
@@ -352,6 +403,7 @@ class BrowserSoftware:
         tab_id: int = 0,
     ):
         """切换网页"""
+        started = time.monotonic()
         if switch_type == WebSwitchType.URL:
             browser_obj.send_browser_extension(
                 browser_type=browser_obj.browser_type.value,
@@ -370,7 +422,125 @@ class BrowserSoftware:
                 key="switchTab",
                 data={"title": tab_title},
             )
+        target = (
+            tab_id
+            if switch_type == WebSwitchType.TabId
+            else (tab_url if switch_type == WebSwitchType.URL else tab_title)
+        )
+        logger.info(
+            f"tab action=switch switch_type={switch_type.value} target={target} "
+            f"duration={time.monotonic() - started:.3f}s"
+        )
         return tab_url if switch_type == WebSwitchType.URL else tab_title
+
+    @staticmethod
+    @atomicMg.atomic(
+        "BrowserSoftware",
+        outputList=[atomicMg.param("tabs", types="List")],
+    )
+    def get_all_tabs(browser_obj: Browser) -> list[dict]:
+        """获取所有标签页的 ID、标题、网址和激活状态。"""
+        started = time.monotonic()
+        raw_tabs = browser_obj.send_browser_extension(
+            browser_type=browser_obj.browser_type.value,
+            key="getAllTabs",
+            data={},
+        )
+        tabs = [
+            {
+                "id": tab.get("id"),
+                "title": tab.get("title") or "",
+                "url": tab.get("url") or "",
+                "active": bool(tab.get("active", False)),
+            }
+            for tab in (raw_tabs or [])
+            if isinstance(tab, dict)
+        ]
+        logger.info(f"tab action=list count={len(tabs)} duration={time.monotonic() - started:.3f}s")
+        return tabs
+
+    @staticmethod
+    @atomicMg.atomic(
+        "BrowserSoftware",
+        inputList=[
+            atomicMg.param("opener_tab_id", types="Int"),
+            atomicMg.param("timeout", required=True),
+            atomicMg.param("existing_tab_ids", types="List", required=False),
+        ],
+        outputList=[atomicMg.param("new_tab_id", types="Int")],
+    )
+    def wait_new_tab(
+        browser_obj: Browser,
+        opener_tab_id: int,
+        timeout: float = 20,
+        existing_tab_ids: list = _EMPTY_TAB_IDS,
+    ) -> int:
+        """等待原标签页打开的新标签页并返回其 ID，超时抛出 NEW_TAB_TIMEOUT。"""
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout < 0
+        ):
+            detail = f"等待时间必须是大于等于 0 的有限秒数！{timeout}"
+            raise BaseException(INVALID_NEW_TAB_TIMEOUT, detail)
+        if isinstance(opener_tab_id, bool) or not isinstance(opener_tab_id, int) or opener_tab_id <= 0:
+            detail = f"原标签页 ID 必须是正整数！{opener_tab_id}"
+            raise BaseException(INVALID_NEW_TAB_OPENER, detail)
+
+        if existing_tab_ids is None:
+            excluded_ids = []
+        elif isinstance(existing_tab_ids, (list, tuple, set)):
+            excluded_ids = []
+            for tab_id in existing_tab_ids:
+                if isinstance(tab_id, bool) or not isinstance(tab_id, int) or tab_id <= 0:
+                    detail = f"已有标签页 ID 列表必须只包含正整数！{tab_id}"
+                    raise BaseException(INVALID_NEW_TAB_EXISTING_IDS, detail)
+                excluded_ids.append(tab_id)
+        else:
+            detail = f"已有标签页 ID 列表必须是整数列表！{existing_tab_ids}"
+            raise BaseException(INVALID_NEW_TAB_EXISTING_IDS, detail)
+
+        started = time.monotonic()
+        deadline = started + timeout
+        checked_tabs = 0
+        last_error = None
+        while True:
+            try:
+                raw_tabs = browser_obj.send_browser_extension(
+                    browser_type=browser_obj.browser_type.value,
+                    key="getAllTabs",
+                    data={},
+                )
+                tabs = [tab for tab in (raw_tabs or []) if isinstance(tab, dict)]
+                checked_tabs = len(tabs)
+                last_error = None
+                new_tab = _find_new_tab(tabs, opener_tab_id, excluded_ids)
+                tab_id = _tab_id(new_tab) if new_tab else None
+                if tab_id is not None:
+                    duration = time.monotonic() - started
+                    logger.info(
+                        f"tab action=wait_new result=found tab_id={tab_id} "
+                        f"url={new_tab.get('url') or ''} duration={duration:.3f}s"
+                    )
+                    return tab_id
+            except Exception as exc:
+                last_error = exc
+
+            now = time.monotonic()
+            if now >= deadline:
+                break
+            time.sleep(min(0.2, deadline - now))
+
+        duration = time.monotonic() - started
+        logger.info(
+            f"tab action=wait_new result=timeout opener_tab_id={opener_tab_id} "
+            f"tabs={checked_tabs} last_error={last_error} duration={duration:.3f}s"
+        )
+        detail = f"等待新标签页超时，原标签页={opener_tab_id}，超时={timeout}s"
+        if last_error is not None:
+            detail += f"，最后错误: {last_error}"
+        raise BaseException(NEW_TAB_TIMEOUT, detail)
 
     @staticmethod
     @atomicMg.atomic("BrowserSoftware")
@@ -419,11 +589,13 @@ class BrowserSoftware:
         """
         关闭网页
         """
+        started = time.monotonic()
         browser_obj.send_browser_extension(
             browser_type=browser_obj.browser_type.value,
             key="closeTab",
             data={"url": url},
         )
+        logger.info(f"tab action=close url={url} duration={time.monotonic() - started:.3f}s")
 
     @staticmethod
     @atomicMg.atomic(
@@ -567,7 +739,10 @@ class BrowserSoftware:
     )
     def get_current_tab_id(browser_obj: Browser) -> int:
         """获取当前网页tabid"""
-        return browser_obj.get_tabid()
+        started = time.monotonic()
+        tab_id = browser_obj.get_tabid()
+        logger.info(f"tab action=get_current_id tab_id={tab_id} duration={time.monotonic() - started:.3f}s")
+        return tab_id
 
     @staticmethod
     @atomicMg.atomic(
