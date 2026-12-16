@@ -166,6 +166,14 @@ atomic:
     icon: get-current-tab-id
     path:
     - /atomicTree/web/web.page
+  BrowserSoftware.get_all_tabs:
+    icon: get-current-tab-id
+    path:
+    - /atomicTree/web/web.page
+  BrowserSoftware.wait_new_tab:
+    icon: wait-page-load
+    path:
+    - /atomicTree/web/web.page
   BrowserSoftware.download_web_file:
     icon: file-download-web
     path:
