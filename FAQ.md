@@ -388,7 +388,7 @@ JFBYM_API_TOKEN="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
 ### Q: How do I make external calls? How do I use MCP?
 
-**A:** 
+**A:** To create or edit an Astron RPA workflow, use the desktop designer. The OpenAPI examples below cover external workflow operations. The open-source project does not document a built-in MCP tool for editing designer workflows.
 
 For external calls, the official [documentation](https://www.iflyrpa.com/docs/open-api/overview.html) has detailed descriptions and API documentation.
 
@@ -549,6 +549,16 @@ If a crash or complete failure occurs when capturing elements, it may be because
 
 1. **Path issue:** Ensure the project path does not contain Chinese or special characters.
 2. **Permission issue:** Try running as an administrator.
+
+### Q: How do I read a desktop input field before changing its text?
+
+**A:** Use the window handle from the open-window step to locate the target control. Read the control's text with an element or UI automation action and save the output to a named flow variable, such as `current_name`. Print this output during a debug run to check its value. Put the conditional expression in a variable assignment step and pass its result to the input action for the captured control.
+
+```python
+"Example B" if "Example A" in current_name else current_name
+```
+
+A window handle identifies the app window. Use the text returned by the control-reading step for the substring check. If the chosen action returns no text, inspect the selected control and its output in the debug log before writing to it.
 
 ### Q: Excel/WPS automation reports "Registry information not detected"?
 
