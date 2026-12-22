@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.iflytek.rpa.auth.sp.casdoor.dao.CasdoorUserDao;
+import com.iflytek.rpa.auth.sp.casdoor.service.extend.CasdoorUserExtendService;
 import com.iflytek.rpa.auth.utils.AppResponse;
 import com.iflytek.rpa.auth.utils.ErrorCodeEnum;
 import java.util.Collections;
@@ -21,13 +22,42 @@ class CasdoorUserServiceImplSecurityTest {
 
     private CasdoorUserServiceImpl service;
     private CasdoorUserDao userDao;
+    private CasdoorUserExtendService userExtendService;
 
     @BeforeEach
     void setUp() {
         service = new CasdoorUserServiceImpl();
         userDao = mock(CasdoorUserDao.class);
+        userExtendService = mock(CasdoorUserExtendService.class);
         ReflectionTestUtils.setField(service, "casdoorUserDao", userDao);
+        ReflectionTestUtils.setField(service, "userExtendService", userExtendService);
         ReflectionTestUtils.setField(service, "databaseName", "casdoor");
+    }
+
+    @Test
+    void returnsCasdoorDisplayNameById() throws Exception {
+        User user = new User();
+        user.displayName = "创建者姓名";
+        when(userExtendService.getUserById("user-id")).thenReturn(user);
+
+        AppResponse<String> response = service.getNameById("user-id", null);
+
+        assertEquals(ErrorCodeEnum.S_SUCCESS.getCode(), response.getCode());
+        assertEquals("创建者姓名", response.getData());
+        verify(userExtendService).getUserById("user-id");
+    }
+
+    @Test
+    void fallsBackToCasdoorLoginNameWhenDisplayNameIsBlank() throws Exception {
+        User user = new User();
+        user.name = "creator";
+        user.displayName = "";
+        when(userExtendService.getUserById("user-id")).thenReturn(user);
+
+        AppResponse<String> response = service.getNameById("user-id", null);
+
+        assertEquals(ErrorCodeEnum.S_SUCCESS.getCode(), response.getCode());
+        assertEquals("creator", response.getData());
     }
 
     @Test

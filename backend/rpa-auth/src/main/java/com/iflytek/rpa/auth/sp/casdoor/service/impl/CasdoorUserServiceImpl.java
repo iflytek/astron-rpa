@@ -1920,7 +1920,21 @@ public class CasdoorUserServiceImpl implements UserService {
 
     @Override
     public AppResponse<String> getNameById(String id, HttpServletRequest request) {
-        return AppResponse.success("");
+        try {
+            if (Objects.isNull(userExtendService) || StringUtils.isBlank(id)) {
+                return AppResponse.error(ErrorCodeEnum.E_PARAM_LOSE, "参数错误");
+            }
+
+            User casdoorUser = userExtendService.getUserById(id);
+            if (Objects.isNull(casdoorUser)) {
+                return AppResponse.error(ErrorCodeEnum.E_NO_ACCOUNT, "用户不存在");
+            }
+
+            return AppResponse.success(StringUtils.defaultIfBlank(casdoorUser.displayName, casdoorUser.name));
+        } catch (Exception e) {
+            log.error("根据用户ID获取姓名失败: {}", id, e);
+            return AppResponse.error(ErrorCodeEnum.E_SERVICE, "根据用户ID获取姓名失败: " + e.getMessage());
+        }
     }
 
     @Override
