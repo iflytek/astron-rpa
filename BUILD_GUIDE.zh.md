@@ -206,7 +206,7 @@ docker compose --version
 
 #### 步骤 1：下载 SWIG
 访问 http://www.swig.org/download.html  
-下载 `swigwin-x.x.x.zip` 解压到任意目录
+下载 `swigwin-4.1.1.zip` 解压到任意目录
 
 #### 步骤 2：添加到系统环境变量
 将 `swig.exe` 所在目录添加到 PATH 环境变量  
@@ -696,6 +696,21 @@ node --version  # 需要 22+
 - ❌ Node.js 版本不符合要求
 - ❌ 依赖包版本冲突
 - ❌ 缓存损坏
+
+</details>
+
+<details>
+<summary><b>Q: Windows 上构建 pywinhook 失败？</b></summary>
+
+如果提示 `Microsoft Visual C++ 14.0 or greater is required`，请安装
+[Microsoft C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)。
+在 Visual Studio Installer 中选择 **使用 C++ 的桌面开发**，勾选 **MSVC C++ x64/x86 生成工具**
+和 **Windows SDK**。打开 **x64 Native Tools Command Prompt**，运行 `where.exe cl` 确认编译器可用。
+
+如果提示 `swig.exe not found`，请按 SWIG 安装章节安装 SWIG 4.1.1，将其目录加入 `PATH`，
+再在同一窗口运行 `swig -version`。
+
+回到仓库根目录，用同一个 Python 3.13 可执行文件重跑原来的 `build.bat` 命令，让构建脚本重新安装所需的 Python 依赖。
 
 </details>
 

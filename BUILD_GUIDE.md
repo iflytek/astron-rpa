@@ -709,36 +709,19 @@ node --version  # Requires 22+
 </details>
 
 <details>
-<summary><b>Q: pywinhook installation fails with swig.exe not found error?</b></summary>
+<summary><b>Q: Why does pywinhook fail to build on Windows?</b></summary>
 
-<br>
+For `Microsoft Visual C++ 14.0 or greater is required`, install
+[Microsoft C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc).
+In Visual Studio Installer, select **Desktop development with C++** and include
+**MSVC C++ x64/x86 build tools** and a **Windows SDK**. Open an **x64 Native Tools
+Command Prompt** and run `where.exe cl` to confirm that the compiler is available.
 
-**Error Message:**
-```
-error: Microsoft Visual C++ 14.0 is required
-or
-swig.exe not found
-```
+For `swig.exe not found`, install SWIG 4.1.1 as described in the SWIG setup section,
+add its directory to `PATH`, and check `swig -version` in the same prompt.
 
-**Solution Steps:**
-
-1️⃣ **Download SWIG**
-   - Visit http://www.swig.org/download.html
-   - Download `swigwin-x.x.x.zip` and extract to any directory
-
-2️⃣ **Add to System Environment Variables**
-   - Add the directory containing `swig.exe` to PATH environment variable
-   - For example: `C:\swig\swigwin-4.1.1`
-
-3️⃣ **Verify Installation**
-   ```bash
-   swig -version
-   ```
-
-4️⃣ **Reinstall pywinhook**
-   ```bash
-   pip install pywinhook
-   ```
+From the repository root, rerun the original `build.bat` command with the same
+Python 3.13 executable so the build retries installing its Python dependencies.
 
 </details>
 
