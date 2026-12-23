@@ -2,6 +2,7 @@ package com.iflytek.rpa.auth.sp.casdoor.dao;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.iflytek.rpa.auth.core.entity.GetDeployedUserListDto;
+import com.iflytek.rpa.auth.core.entity.GetMarketUserByPhoneForOwnerDto;
 import com.iflytek.rpa.auth.core.entity.GetMarketUserListDto;
 import com.iflytek.rpa.auth.core.entity.GetUserUnDeployedDto;
 import com.iflytek.rpa.auth.core.entity.MarketDto;
@@ -53,5 +54,14 @@ public interface MarketUserDao {
      * @return 未部署用户列表
      */
     List<MarketDto> getUserUnDeployed(@Param("dto") GetUserUnDeployedDto dto);
+
+    /**
+     * 市场成员列表（移交所有权选人用）- 查询rpa数据库的app_market_user表，排除指定用户
+     * （用户手机号/姓名过滤在Service层通过casdoor补充）
+     *
+     * @param dto 查询条件
+     * @return 市场成员列表
+     */
+    List<MarketDto> getMarketUserByPhoneForOwner(@Param("dto") GetMarketUserByPhoneForOwnerDto dto);
 }
 

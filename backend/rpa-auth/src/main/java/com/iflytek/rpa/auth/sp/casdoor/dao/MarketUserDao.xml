@@ -63,5 +63,16 @@
                              and re.app_id = #{dto.appId})
     </select>
 
+    <!-- 市场成员列表（移交所有权选人用），排除当前用户（手机号/姓名过滤在Service层通过casdoor补充） -->
+    <select id="getMarketUserByPhoneForOwner" resultType="com.iflytek.rpa.auth.core.entity.MarketDto">
+        select distinct
+            amu.creator_id creatorId
+        from app_market_user amu
+        where
+            amu.deleted = 0
+            and amu.market_id = #{dto.marketId}
+            and amu.creator_id != #{dto.userId}
+    </select>
+
 </mapper>
 

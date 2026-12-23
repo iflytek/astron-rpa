@@ -2164,7 +2164,37 @@ public class CasdoorUserServiceImpl implements UserService {
     @Override
     public AppResponse<List<MarketDto>> getMarketUserByPhoneForOwner(
             GetMarketUserByPhoneForOwnerDto dto, HttpServletRequest request) {
-        return AppResponse.success(new ArrayList<>());
+        try {
+            if (dto == null || StringUtils.isBlank(dto.getMarketId()) || StringUtils.isBlank(dto.getUserId())) {
+                return AppResponse.error(ErrorCodeEnum.E_PARAM_LOSE, "市场ID和当前用户不能为空");
+            }
+            List<MarketDto> members = marketUserDao.getMarketUserByPhoneForOwner(dto);
+            if (CollectionUtils.isEmpty(members)) {
+                return AppResponse.success(new ArrayList<>());
+            }
+            // casdoor侧补充姓名、手机号，再按手机号过滤（对应UAP实现中的SQL过滤）
+            List<MarketDto> filtered = new ArrayList<>();
+            for (MarketDto member : members) {
+                User user = fetchCasdoorUser(member.getCreatorId());
+                if (user == null) {
+                    continue;
+                }
+                if (StringUtils.isNotBlank(dto.getPhone()) && !StringUtils.contains(user.phone, dto.getPhone())) {
+                    continue;
+                }
+                member.setRealName(resolveDisplayName(user));
+                member.setPhone(user.phone);
+                filtered.add(member);
+                if (filtered.size() >= 20) {
+                    // 与UAP实现的查询规模保持一致
+                    break;
+                }
+            }
+            return AppResponse.success(filtered);
+        } catch (Exception e) {
+            log.error("根据手机号查询市场成员失败", e);
+            return AppResponse.error(ErrorCodeEnum.E_SERVICE, "根据手机号查询市场成员失败: " + e.getMessage());
+        }
     }
 
     @Override
