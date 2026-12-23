@@ -1,6 +1,7 @@
 import type { ITableResponse } from '@/types/normalTable'
 
 import http from './http'
+import { useAppConfigStore } from '@/stores/useAppConfig'
 
 // 根据id和version获取原子能力的具体信息
 export async function getAbilityInfo(atomList: { key: string, version: string }[]): Promise<string[]> {
@@ -12,7 +13,12 @@ export async function getAbilityInfo(atomList: { key: string, version: string }[
 // 获取原子能力左侧菜单数据
 export async function getAtomsMeta(): Promise<RPA.AtomMetaData> {
   const res = await http.post('/core/meta/tree')
-  return JSON.parse(res.data)
+  const data: RPA.AtomMetaData = JSON.parse(res.data)
+  // Casdoor模式无控制台，移除远程变量/远程文件原子（控制台分组）
+  if (useAppConfigStore().appInfo.appAuthType === 'casdoor') {
+    data.atomicTree = (data.atomicTree || []).filter(node => node.key !== 'enterprise')
+  }
+  return data
 }
 
 // 获取扩展组件左侧菜单数据

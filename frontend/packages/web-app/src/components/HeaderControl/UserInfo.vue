@@ -31,7 +31,8 @@ const menuData = computed(() => {
       key: 'changeMode',
       icon: 'rights',
       label: t('changeMode'),
-      hidden: () => userStore.currentTenant?.tenantType === 'personal',
+      hidden: () =>
+        userStore.currentTenant?.tenantType === 'personal' || appInfo.value.appAuthType === 'casdoor',
     },
     {
       key: 'logout',
