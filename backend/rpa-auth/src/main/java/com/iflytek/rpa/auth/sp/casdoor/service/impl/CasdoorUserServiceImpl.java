@@ -1911,7 +1911,8 @@ public class CasdoorUserServiceImpl implements UserService {
     @Override
     public AppResponse<UserEntitlementDto> getCurrentUserEntitlement(HttpServletRequest request) {
         UserEntitlementDto userEntitlementDto = new UserEntitlementDto();
-        userEntitlementDto.setModuleConsole(true);
+        // Casdoor模式无控制台，关闭入口
+        userEntitlementDto.setModuleConsole(false);
         userEntitlementDto.setModuleDesigner(true);
         userEntitlementDto.setModuleExecutor(true);
         userEntitlementDto.setModuleMarket(true);
