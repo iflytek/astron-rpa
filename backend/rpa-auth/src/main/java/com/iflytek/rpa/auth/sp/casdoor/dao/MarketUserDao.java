@@ -1,8 +1,11 @@
 package com.iflytek.rpa.auth.sp.casdoor.dao;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.iflytek.rpa.auth.core.entity.GetDeployedUserListDto;
 import com.iflytek.rpa.auth.core.entity.GetMarketUserListDto;
+import com.iflytek.rpa.auth.core.entity.GetUserUnDeployedDto;
 import com.iflytek.rpa.auth.core.entity.MarketDto;
+import com.iflytek.rpa.auth.core.entity.RobotExecute;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -34,5 +37,21 @@ public interface MarketUserDao {
      * @return 用户ID列表
      */
     List<String> getExistingUserIdsByMarketId(@Param("marketId") String marketId);
+
+    /**
+     * 获取应用已部署用户列表 - 查询rpa数据库的robot_execute表（用户信息在Service层补充）
+     *
+     * @param dto 查询条件
+     * @return 已部署用户列表
+     */
+    List<RobotExecute> getDeployedUserListWithoutTenantId(@Param("dto") GetDeployedUserListDto dto);
+
+    /**
+     * 获取应用未部署用户列表 - 市场成员中尚未部署该应用的用户
+     *
+     * @param dto 查询条件
+     * @return 未部署用户列表
+     */
+    List<MarketDto> getUserUnDeployed(@Param("dto") GetUserUnDeployedDto dto);
 }
 
