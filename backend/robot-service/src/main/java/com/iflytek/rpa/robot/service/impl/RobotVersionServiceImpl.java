@@ -210,7 +210,13 @@ public class RobotVersionServiceImpl extends ServiceImpl<RobotVersionDao, RobotV
         } else {
             // 非第一次发布
             // 更新执行器表
-            robotExecuteDao.updateRobot(robotExecute);
+            Integer executeUpdateCount = robotExecuteDao.updateRobot(robotExecute);
+            // Sample-injected designers (e.g. built-in templates) may have no
+            // robot_execute row at all; updateRobot then matches 0 rows. Insert it
+            // on first publish so market deploy can resolve the creator.
+            if (null == executeUpdateCount || executeUpdateCount == 0) {
+                robotExecuteDao.insertRobot(robotExecute);
+            }
             // 更新app_market_resource应用市场中的名字
             Integer appCount = appMarketResourceDao.selectAppInfo(robotExecute);
             // 如果没分享过或者退出市场了，状态是已发版; 分享过，已上架

@@ -30,5 +30,38 @@
             and deleted = 0
     </select>
 
+    <!-- 获取应用已部署用户列表 - 查询rpa数据库的robot_execute表（用户信息在Service层通过casdoor补充） -->
+    <select id="getDeployedUserListWithoutTenantId" resultType="com.iflytek.rpa.auth.core.entity.RobotExecute">
+        select
+            re.id,
+            re.creator_id creatorId,
+            re.update_time updateTime,
+            re.app_version appVersion
+        from robot_execute re
+        where
+            re.deleted = 0
+            and re.app_id = #{dto.appId}
+            and re.market_id = #{dto.marketId}
+            and re.data_source = 'market'
+        order by re.update_time desc
+    </select>
+
+    <!-- 获取应用未部署用户列表 - 市场成员中尚未部署该应用的用户（用户信息在Service层通过casdoor补充） -->
+    <select id="getUserUnDeployed" resultType="com.iflytek.rpa.auth.core.entity.MarketDto">
+        select distinct
+            amu.creator_id creatorId
+        from app_market_user amu
+        where
+            amu.deleted = 0
+            and amu.market_id = #{dto.marketId}
+            and not exists(select id
+                           from robot_execute re
+                           where re.deleted = 0
+                             and re.creator_id = amu.creator_id
+                             and re.data_source = 'market'
+                             and re.market_id = #{dto.marketId}
+                             and re.app_id = #{dto.appId})
+    </select>
+
 </mapper>
 

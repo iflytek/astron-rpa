@@ -1940,12 +1940,40 @@ public class CasdoorUserServiceImpl implements UserService {
     @Override
     public AppResponse<PageDto<RobotExecute>> getDeployedUserList(
             GetDeployedUserListDto dto, HttpServletRequest request) {
-        return AppResponse.success(new PageDto<>());
+        // 与UAP实现一致：两个已部署用户接口返回相同数据，租户维度由调用方控制
+        return getDeployedUserListWithoutTenantId(dto, request);
     }
 
     @Override
     public AppResponse<List<MarketDto>> getUserUnDeployed(GetUserUnDeployedDto dto, HttpServletRequest request) {
-        return AppResponse.success(new ArrayList<>());
+        try {
+            List<MarketDto> result = marketUserDao.getUserUnDeployed(dto);
+            if (CollectionUtils.isEmpty(result)) {
+                return AppResponse.success(new ArrayList<>());
+            }
+            // casdoor侧补充姓名、手机号，再按手机号过滤（对应UAP实现中的SQL过滤）
+            List<MarketDto> filtered = new ArrayList<>();
+            for (MarketDto marketUser : result) {
+                User user = fetchCasdoorUser(marketUser.getCreatorId());
+                if (user == null) {
+                    continue;
+                }
+                if (StringUtils.isNotBlank(dto.getPhone()) && !StringUtils.contains(user.phone, dto.getPhone())) {
+                    continue;
+                }
+                marketUser.setRealName(resolveDisplayName(user));
+                marketUser.setPhone(user.phone);
+                filtered.add(marketUser);
+                if (filtered.size() >= 20) {
+                    // 与UAP实现的limit 20保持一致
+                    break;
+                }
+            }
+            return AppResponse.success(filtered);
+        } catch (Exception e) {
+            log.error("获取未部署用户列表失败", e);
+            return AppResponse.error(ErrorCodeEnum.E_SERVICE, "获取未部署用户列表失败: " + e.getMessage());
+        }
     }
 
     @Override
@@ -2434,6 +2462,83 @@ public class CasdoorUserServiceImpl implements UserService {
     @Override
     public AppResponse<PageDto<RobotExecute>> getDeployedUserListWithoutTenantId(
             GetDeployedUserListDto dto, HttpServletRequest request) {
-        return AppResponse.success(new PageDto<RobotExecute>());
+        try {
+            List<RobotExecute> records = marketUserDao.getDeployedUserListWithoutTenantId(dto);
+            if (CollectionUtils.isEmpty(records)) {
+                return AppResponse.success(new PageDto<>());
+            }
+            // casdoor侧补充姓名，再按姓名过滤、内存分页（rpa数据源无法join casdoor用户表）
+            Map<String, User> userMap = getUserMapByIds(
+                    records.stream().map(RobotExecute::getCreatorId).collect(Collectors.toList()));
+            List<RobotExecute> filtered = new ArrayList<>();
+            for (RobotExecute record : records) {
+                User user = userMap.get(record.getCreatorId());
+                if (user == null) {
+                    continue;
+                }
+                String displayName = resolveDisplayName(user);
+                if (StringUtils.isNotBlank(dto.getRealName())
+                        && !StringUtils.containsIgnoreCase(displayName, dto.getRealName())
+                        && !StringUtils.containsIgnoreCase(user.name, dto.getRealName())) {
+                    continue;
+                }
+                record.setName(displayName);
+                filtered.add(record);
+            }
+            int pageNo = dto.getPageNo() == null || dto.getPageNo() < 1 ? 1 : dto.getPageNo();
+            int pageSize = dto.getPageSize() == null || dto.getPageSize() < 1 ? 10 : dto.getPageSize();
+            int total = filtered.size();
+            int fromIndex = Math.min((pageNo - 1) * pageSize, total);
+            int toIndex = Math.min(fromIndex + pageSize, total);
+
+            PageDto<RobotExecute> pageDto = new PageDto<>();
+            pageDto.setResult(filtered.subList(fromIndex, toIndex));
+            pageDto.setTotalCount(total);
+            pageDto.setCurrentPageNo(pageNo);
+            pageDto.setPageSize(pageSize);
+            return AppResponse.success(pageDto);
+        } catch (Exception e) {
+            log.error("获取已部署用户列表失败", e);
+            return AppResponse.error(ErrorCodeEnum.E_SERVICE, "获取已部署用户列表失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 批量查询casdoor用户信息（复用getMarketUserList的逐个查询模式）
+     */
+    private Map<String, User> getUserMapByIds(List<String> userIds) {
+        Map<String, User> userMap = new HashMap<>();
+        if (CollectionUtils.isEmpty(userIds)) {
+            return userMap;
+        }
+        for (String userId : userIds.stream().distinct().collect(Collectors.toList())) {
+            User user = fetchCasdoorUser(userId);
+            if (user != null) {
+                userMap.put(userId, user);
+            }
+        }
+        return userMap;
+    }
+
+    /**
+     * 查询单个casdoor用户，查不到或已删除返回null
+     */
+    private User fetchCasdoorUser(String userId) {
+        try {
+            User user = userExtendService.getUserById(userId);
+            if (user != null && !user.isDeleted) {
+                return user;
+            }
+        } catch (Exception e) {
+            log.warn("查询用户信息失败，userId: {}", userId, e);
+        }
+        return null;
+    }
+
+    /**
+     * 展示名：displayName优先，name兜底
+     */
+    private String resolveDisplayName(User user) {
+        return StringUtils.defaultIfBlank(user.displayName, user.name);
     }
 }
