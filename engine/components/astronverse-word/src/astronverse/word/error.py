@@ -15,3 +15,9 @@ CONTENT_FORMAT_ERROR_FORMAT: ErrorCode = ErrorCode(BizCode.LocalErr, _("请检�
 CLIPBOARD_PASTE_ERROR: ErrorCode = ErrorCode(BizCode.LocalErr, _("请检查剪贴板是否存在内容！") + ": {}")
 TABLE_NOT_EXIST_ERROR: ErrorCode = ErrorCode(BizCode.LocalErr, _("表格不存在") + ": {}")
 FILENAME_ALREADY_EXISTS_ERROR: ErrorCode = ErrorCode(BizCode.LocalErr, _("文件名已存在") + ": {}")
+FILE_OVERWRITE_ERROR_FORMAT: ErrorCode = ErrorCode(
+    BizCode.LocalErr, _("无法覆盖已存在的文件，请关闭正在使用它的程序后重试！") + ": {}"
+)
+FILE_RESTORE_ERROR_FORMAT: ErrorCode = ErrorCode(
+    BizCode.LocalErr, _("保存失败且无法还原原文件，原文件已备份到") + ": {}"
+)
