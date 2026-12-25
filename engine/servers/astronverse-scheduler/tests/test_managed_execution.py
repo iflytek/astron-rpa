@@ -18,6 +18,7 @@ class Manager:
     def __init__(self):
         self.instances = []
         self.seconds = 0.2
+        self.wait_for_stdin_eof = False
         self.result = {"zero": 0, "nested": [False, None, {"value": "literal"}]}
 
     def status(self):
@@ -35,8 +36,14 @@ class Manager:
         item.launch_params = {}
         item.ins = SimpleNamespace(set_param=lambda key, value: item.launch_params.__setitem__(key, value))
         on_prepared(item)
+        process_code = (
+            "import sys; sys.stdin.buffer.read()"
+            if self.wait_for_stdin_eof
+            else f"import time; time.sleep({self.seconds})"
+        )
         proc = subprocess.Popen(
-            [sys.executable, "-c", f"import time; time.sleep({self.seconds})"],
+            [sys.executable, "-c", process_code],
+            stdin=subprocess.PIPE if self.wait_for_stdin_eof else None,
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
         item.proc = proc
@@ -68,6 +75,8 @@ def client(tmp_path):
         if item.ins.is_alive():
             item.proc.kill()
         item.proc.wait(timeout=5)
+        if item.proc.stdin is not None:
+            item.proc.stdin.close()
 
 
 def command(client, action="start", execution_id=None, **extra):
@@ -345,7 +354,7 @@ def test_failed_stop_is_unconfirmed_and_late_success_remains_success(client, mon
     from astronverse.scheduler.core.executor import managed_execution
 
     controller, manager = client
-    manager.seconds = 1
+    manager.wait_for_stdin_eof = True
     monkeypatch.setattr(managed_execution, "STOP_CONFIRMATION_SECONDS", 0.05)
 
     def unavailable(_):
@@ -360,7 +369,10 @@ def test_failed_stop_is_unconfirmed_and_late_success_remains_success(client, mon
     uncertain = observe(controller, request, lambda r: r["status"] == "unknown")
     assert uncertain["error"] == "STOP_UNCONFIRMED"
     assert not uncertain["supportsCancel"]
-    assert manager.instances[0].ins.is_alive()
+    item = manager.instances[0]
+    assert item.ins.is_alive()
+    assert item.proc.stdin is not None
+    item.proc.stdin.close()
     observe(controller, request, lambda r: r["status"] == "succeeded")
 
 
