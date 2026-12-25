@@ -3,7 +3,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { message, RangePicker } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { useTranslation } from 'i18next-vue'
-import { h, reactive, ref, toRaw, watch } from 'vue'
+import { computed, h, reactive, ref, toRaw, watch } from 'vue'
 
 import { usePickStore } from '@/stores/usePickStore'
 import CustomTable from '@/views/Arrange/components/pick/CustomTable.vue'
@@ -11,7 +11,7 @@ import DirectoryTable from '@/views/Arrange/components/pick/DirectoryTable.vue'
 import { CUSTOMIZATION, VISUALIZATION } from '@/views/Arrange/config/pick'
 import { elementCustomFormat, elementCustomFormatRecover, elementDirectoryFormat, elementDirectoryFormatRecover } from '@/views/Arrange/utils/elementsUtils'
 
-import { dateSelectList, expSelectList } from './config'
+import { dateSelectList, expSelectList, getDateSelectOptions } from './config'
 import 'dayjs/locale/zh-cn'
 
 const props = defineProps({
@@ -25,7 +25,7 @@ const emit = defineEmits(['afterClose', 'ok'])
 
 // 设置本地化
 dayjs.locale('zh-cn')
-const { t } = useTranslation()
+const { t, i18next } = useTranslation()
 const expSelectListData = expSelectList.map((item) => {
   return {
     label: t(`dataBatchExpSelectList.${item.key}`),
@@ -36,13 +36,7 @@ const expSelectListData = expSelectList.map((item) => {
   }
 })
 
-const dateSelectListData = dateSelectList.map((item) => {
-  return {
-    label: t(`dataBacthDateSelectList.${item.key}`),
-    value: item.value,
-    key: item.key,
-  }
-})
+const dateSelectListData = computed(() => getDateSelectOptions(dateSelectList, i18next.language, key => t(key)))
 
 const usePick = usePickStore()
 const modalConfig = reactive({
