@@ -340,3 +340,20 @@ export const dateSelectList = [
   { label: '%j （数字代表一年中第几天）', value: '%j', key: 'day_of_year' },
   { label: '%W （数字代表一年中第几周）', value: '%W', key: 'week_of_year' },
 ]
+
+export interface DateSelectOption {
+  label: string
+  value: string
+  key: string
+}
+
+export function getDateSelectOptions(list: readonly DateSelectOption[], locale: string, translate: (key: string) => string): DateSelectOption[] {
+  const isChineseLocale = locale.toLowerCase().startsWith('zh')
+  return list
+    .filter(item => isChineseLocale || !/[^\x00-\x7F]/.test(item.value))
+    .map(item => ({
+      label: translate(`dataBacthDateSelectList.${item.key}`),
+      value: item.value,
+      key: item.key,
+    }))
+}
