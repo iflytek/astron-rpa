@@ -9,6 +9,7 @@ import locales from '@/constants/i18n'
 export interface LanguageType {
   'zh-CN': string
   'en-US': string
+  [locale: string]: string
 }
 
 const resources = locales.reduce((acc, locale) => {
@@ -20,7 +21,7 @@ const resources = locales.reduce((acc, locale) => {
 
 i18next.use(LanguageDetector).init({
   debug: false,
-  fallbackLng: 'zh-CN',
+  fallbackLng: ['en-US', 'zh-CN'],
   supportedLngs: locales.map(locale => locale.lng),
   resources,
   interpolation: {
@@ -37,7 +38,7 @@ export function translate(str: string | LanguageType, variables?: Record<string,
     return str
 
   if (isI18n(str)) {
-    const text = get(str, i18next.language)
+    const text = get(str, i18next.language) || get(str, 'en-US') || get(str, 'zh-CN') || ''
 
     if (isEmpty(variables))
       return text
