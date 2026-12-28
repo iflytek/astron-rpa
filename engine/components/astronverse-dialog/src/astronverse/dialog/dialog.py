@@ -38,6 +38,13 @@ def wait_with_timeout(check_done: Callable[[], bool], reset_timeout_on_activity:
         time.sleep(0.1)
 
 
+def _send_legacy_userform(payload, callback):
+    ws = atomicMg.cfg().get("WS")
+    if not ws:
+        raise RuntimeError(f"{payload['key']} requires an available frontend connection")
+    ws.send_reply({"data": {"name": "userform", "option": payload}}, 600, callback)
+
+
 class Dialog:
     @staticmethod
     @atomicMg.atomic(
@@ -286,9 +293,7 @@ class Dialog:
             "default_input": default_input,
             "outputkey": "input_content",
         }
-        ws = atomicMg.cfg().get("WS", None)
-        if ws:
-            ws.send_reply({"data": {"name": "userform", "option": payload}}, 600, callback_func)
+        _send_legacy_userform(payload, callback_func)
 
         done.wait()
         if res_e:
@@ -352,9 +357,7 @@ class Dialog:
             "options_title": options_title,
             "outputkey": "select_result",
         }
-        ws = atomicMg.cfg().get("WS", None)
-        if ws:
-            ws.send_reply({"data": {"name": "userform", "option": payload}}, 600, callback_func)
+        _send_legacy_userform(payload, callback_func)
 
         done.wait()
         if res_e:
@@ -452,9 +455,7 @@ class Dialog:
             "input_title": input_title,
             "outputkey": "select_time",
         }
-        ws = atomicMg.cfg().get("WS", None)
-        if ws:
-            ws.send_reply({"data": {"name": "userform", "option": payload}}, 600, callback_func)
+        _send_legacy_userform(payload, callback_func)
 
         done.wait()
         if res_e:
@@ -571,9 +572,7 @@ class Dialog:
             "default_path": default_path,
             "outputkey": "select_file",
         }
-        ws = atomicMg.cfg().get("WS", None)
-        if ws:
-            ws.send_reply({"data": {"name": "userform", "option": payload}}, 600, callback_func)
+        _send_legacy_userform(payload, callback_func)
 
         done.wait()
         if res_e:
