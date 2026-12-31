@@ -91,6 +91,17 @@ class TestStringProcess(unittest.TestCase):
         )
         self.assertEqual(result, "Hello Python")
 
+    def test_replace_content_in_string_string_with_special_characters(self):
+        """测试字符串替换 - 含正则特殊字符"""
+        result = StringProcess.replace_content_in_string(
+            text="1.234.567",
+            replace_type=ReplaceType.STRING,
+            replaced_string=".",
+            new_value="",
+            first_flag=False,
+        )
+        self.assertEqual(result, "1234567")
+
     def test_replace_content_in_string_regex(self):
         """测试正则表达式替换"""
         result = StringProcess.replace_content_in_string(

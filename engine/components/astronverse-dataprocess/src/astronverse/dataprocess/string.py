@@ -122,7 +122,7 @@ class StringProcess:
         if replace_type == ReplaceType.REGEX:
             old_value = regex_formula
         elif replace_type == ReplaceType.STRING:
-            old_value = replaced_string
+            old_value = re.escape(replaced_string)
         else:
             old_value = ""
 
