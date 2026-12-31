@@ -207,10 +207,11 @@ class WordDocumentCore(IDocumentCore):
             tentative_path = os.path.join(file_path, file_name)
             new_file_path = IDocumentCore.handle_existence(tentative_path, exist_handle_type)
             if new_file_path:
-                try:
-                    doc.SaveAs(FileName=new_file_path)
-                except Exception as e:
-                    raise RuntimeError(f"文档保存失败: {e}")
+                with IDocumentCore.keep_until_saved(new_file_path):
+                    try:
+                        doc.SaveAs(FileName=new_file_path)
+                    except Exception as e:
+                        raise RuntimeError(f"文档保存失败: {e}")
         return doc, new_file_path
 
     @classmethod
