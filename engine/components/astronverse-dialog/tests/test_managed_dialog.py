@@ -2,7 +2,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from astronverse.dialog import InputType, SelectType, TimeType, managed
+from astronverse.dialog import InputType, SelectType, TimeType, dialog, managed
 from astronverse.dialog.dialog import Dialog
 
 
@@ -55,3 +55,42 @@ def test_missing_native_host_returns_only_safe_error(monkeypatch):
     with pytest.raises(managed.ManagedDialogError) as error:
         managed.show("input", title="synthetic")
     assert error.value.code == "DESKTOP_HUMAN_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("name", ["input_box", "select_box", "select_time_box", "select_file_box"])
+def test_legacy_dialog_requires_frontend_before_waiting(monkeypatch, name):
+    from astronverse.actionlib.atomic import atomicMg
+
+    def unexpected_wait():
+        pytest.fail("A legacy dialog started waiting without a frontend")
+
+    monkeypatch.delenv("ASTRON_RPA_MANAGED_DESKTOP", raising=False)
+    monkeypatch.setattr(atomicMg, "cfg", dict)
+    event = SimpleNamespace(wait=unexpected_wait)
+    monkeypatch.setattr(dialog, "threading", SimpleNamespace(Event=lambda: event))
+
+    with pytest.raises(RuntimeError, match=rf"Dialog\.{name} requires an available frontend"):
+        getattr(Dialog, name)()
+
+
+@pytest.mark.parametrize(
+    ("name", "output"),
+    [
+        ("input_box", "input_content"),
+        ("select_box", "select_result"),
+        ("select_time_box", "select_time"),
+        ("select_file_box", "select_file"),
+    ],
+)
+def test_legacy_dialog_returns_frontend_response(monkeypatch, name, output):
+    from astronverse.actionlib.atomic import atomicMg
+
+    def reply(message, timeout, callback):
+        assert message["data"]["option"]["key"] == f"Dialog.{name}"
+        assert timeout == 600
+        callback(SimpleNamespace(data={output: "selected"}))
+
+    monkeypatch.delenv("ASTRON_RPA_MANAGED_DESKTOP", raising=False)
+    monkeypatch.setattr(atomicMg, "cfg", lambda: {"WS": SimpleNamespace(send_reply=reply)})
+
+    assert getattr(Dialog, name)() == "selected"
