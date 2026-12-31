@@ -9,7 +9,7 @@ module.exports = defineConfig({
   entry: 'locales/zh-CN.json',
   entryLocale: 'zh-CN',
   output: 'locales',
-  outputLocales: ['en-US'],
+  outputLocales: ['en-US', 'ru-RU'],
   saveImmediately: true, // 每个翻译块完成后立即保存结果
   concurrency: 5,
   temperature: 0.3,
