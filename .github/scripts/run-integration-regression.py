@@ -41,7 +41,7 @@ ENGINE_TESTS = {
     "encrypt": ["test_encrypt.py"],
     "risk": ["test_managed_risk.py"],
     "ai": ["test_managed_http.py", "test_llm.py"],
-    "browser": ["test_read_context.py"],
+    "browser": ["test_read_context.py", "test_new_tab.py"],
     "database": ["test_query.py"],
     "email": ["test_receive_email.py", "test_core_imap4_receive.py"],
     "network": ["test_read.py"],

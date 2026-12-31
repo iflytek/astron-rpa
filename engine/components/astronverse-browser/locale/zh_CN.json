@@ -1112,6 +1112,50 @@
       }
     }
   },
+  "BrowserSoftware.get_all_tabs": {
+    "title": "获取所有标签页",
+    "comment": "获取浏览器对象 @{browser_obj} 中所有标签页的 ID、标题、网址和激活状态，并输出至 @{tabs}",
+    "inputList": {
+      "browser_obj": {
+        "title": "浏览器对象",
+        "tip": "选择要查询标签页的浏览器对象"
+      }
+    },
+    "outputList": {
+      "tabs": {
+        "title": "标签页列表",
+        "tip": "标签页列表，每项包含 id、title、url 和 active"
+      }
+    }
+  },
+  "BrowserSoftware.wait_new_tab": {
+    "title": "等待新标签页",
+    "comment": "等待原标签页 @{opener_tab_id} 打开的新标签页，并将新标签页 ID 输出至 @{new_tab_id}",
+    "inputList": {
+      "browser_obj": {
+        "title": "浏览器对象",
+        "tip": "选择要等待新标签页的浏览器对象"
+      },
+      "opener_tab_id": {
+        "title": "原标签页ID",
+        "tip": "点击前通过“获取当前标签页ID”记录的原标签页 ID"
+      },
+      "timeout": {
+        "title": "超时时间（秒）",
+        "tip": "超过该时间仍未检测到新标签页则报错"
+      },
+      "existing_tab_ids": {
+        "title": "已有标签页ID列表",
+        "tip": "点击前通过“获取所有标签页”记录的已有标签页 ID 列表，用于排除旧标签页（可选）"
+      }
+    },
+    "outputList": {
+      "new_tab_id": {
+        "title": "新标签页ID",
+        "tip": "被原标签页打开的新标签页 ID"
+      }
+    }
+  },
   "BrowserSoftware.download_web_file": {
     "title": "文件下载（web）",
     "comment": "在网页中点击 @{element_data||link_str} 下载，将其保存至 @{save_path}",

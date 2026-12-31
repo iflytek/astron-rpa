@@ -1112,6 +1112,50 @@
       }
     }
   },
+  "BrowserSoftware.get_all_tabs": {
+    "title": "Get All Tabs",
+    "comment": "Get the ID, title, URL and active state of every tab in browser object @{browser_obj} and output to @{tabs}",
+    "inputList": {
+      "browser_obj": {
+        "title": "Browser Object",
+        "tip": "Select the browser object to list tabs from"
+      }
+    },
+    "outputList": {
+      "tabs": {
+        "title": "Tab List",
+        "tip": "Tab list; each item contains id, title, url and active"
+      }
+    }
+  },
+  "BrowserSoftware.wait_new_tab": {
+    "title": "Wait for New Tab",
+    "comment": "Wait for a new tab opened by opener tab @{opener_tab_id} and output its ID to @{new_tab_id}",
+    "inputList": {
+      "browser_obj": {
+        "title": "Browser Object",
+        "tip": "Select the browser object to wait for a new tab"
+      },
+      "opener_tab_id": {
+        "title": "Opener Tab ID",
+        "tip": "Original tab ID recorded with Get Current Tab ID before clicking"
+      },
+      "timeout": {
+        "title": "Timeout (seconds)",
+        "tip": "Raise an error if no new tab appears before this timeout"
+      },
+      "existing_tab_ids": {
+        "title": "Existing Tab IDs",
+        "tip": "Existing tab IDs recorded with Get All Tabs before clicking; used to exclude old tabs (optional)"
+      }
+    },
+    "outputList": {
+      "new_tab_id": {
+        "title": "New Tab ID",
+        "tip": "ID of the new tab opened by the opener tab"
+      }
+    }
+  },
   "BrowserSoftware.download_web_file": {
     "title": "File Download (web)",
     "comment": "Click @{element_data||link_str} on web page to download and save to @{save_path}",
