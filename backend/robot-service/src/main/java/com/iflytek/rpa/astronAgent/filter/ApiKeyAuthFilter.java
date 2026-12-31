@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * API Key认证过滤器
@@ -26,11 +27,14 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private static final String API_KEY_HEADER = "X-API-Key";
     private static final String ASTRON_AGENT_PATH_PREFIX = "/astron-agent";
+    private static final UrlPathHelper URL_PATH_HELPER = new UrlPathHelper();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String requestPath = request.getRequestURI();
+        // 使用与Spring MVC路由一致的路径（已解码、去除矩阵参数、合并重复斜杠），
+        // 原始URI中的 `;`、`%61`、`//` 会让前缀判断与实际路由结果不一致
+        String requestPath = URL_PATH_HELPER.getPathWithinApplication(request);
 
         // 提取路径后缀，移除context-path前缀（如/api/robot）
         String pathSuffix = extractPathSuffix(requestPath);
