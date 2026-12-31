@@ -41,6 +41,8 @@ class PointChecker:
                 points_cost=self.points_cost,
                 transaction_type=self.transaction_type,
             )
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Failed to check points: {str(e)}")
             raise e
