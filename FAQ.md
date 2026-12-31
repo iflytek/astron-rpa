@@ -586,6 +586,20 @@ There may be a startup script compatibility issue in the image (e.g., missing ba
 1. Try changing `bash` to `sh` in the startup command.
 2. Or pull the latest `latest` image, which usually has this issue fixed.
 
+### Q: How do I write an advanced schedule? Can I stop a task every day at 18:00?
+
+**A:** An advanced schedule sets start times. Enter five fields in the order `minute hour day month weekday`. For example, `0 9 * * mon-fri` starts a task at 09:00 on weekdays. Prefer `mon` through `sun` because APScheduler counts Monday as `0`. Leave out the leading seconds field.
+
+The end time is a single date and time. Setting it to December 31 at 18:00 expires the schedule then. To start hourly from 09:00 through 17:00 each day, use `0 9-17 * * *`. A running workflow needs its own stop logic. Verify the times with a log-only workflow first.
+
+[Scheduling implementation](engine/servers/astronverse-trigger/src/astronverse/trigger/tasks/scheduled_task.py)
+
+### Q: Why is the creator name missing when I deploy an app or push a marketplace version?
+
+**A:** On a self-hosted Casdoor deployment, check the server version first. [v1.1.9](https://github.com/iflytek/astron-rpa/releases/tag/v1.1.9) includes a [marketplace user lookup fix](https://github.com/iflytek/astron-rpa/pull/960). Ask the administrator to check that the running backend includes it. Updating the desktop client alone leaves the backend unchanged.
+
+Check whether the target version already exists in the marketplace before retrying. If publishing still fails, share the time, server version, authentication mode and redacted server error for that request.
+
 ### Q: 🆕 A scheduled task did not fire at its scheduled time?
 
 **A:** First separate "the task never fired" from "it fired but the run failed" — the logs look different.
