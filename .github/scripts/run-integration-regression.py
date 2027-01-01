@@ -53,7 +53,7 @@ ENGINE_TESTS = {
     "excel": ["test_managed_office.py"],
     "word": ["test_managed_office.py"],
     "system": ["test_compress_safety.py"],
-    "datatable": ["test_file_export.py"],
+    "datatable": ["test_file_export.py", "test_read_data_outputs.py"],
 }
 # Only imports needed by these unit tests. Native GUI dependencies, full component
 # packaging and remote database drivers are deliberately outside this test environment.
