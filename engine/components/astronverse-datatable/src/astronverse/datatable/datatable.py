@@ -95,6 +95,16 @@ def sync_data_table_head():
     PyxlHeadWrapper.save(path=_head_file_path)
 
 
+# Position of each operation type in the declared outputList of
+# read_data / copy_data: (cell, row, column, area).
+_OUTPUT_INDEX = {
+    ReadType.CELL: 0,
+    ReadType.ROW: 1,
+    ReadType.COLUMN: 2,
+    ReadType.AREA: 3,
+}
+
+
 class DataTable:
     """数据表格"""
 
@@ -226,7 +236,7 @@ class DataTable:
                 value = value.strip()
             if is_replace_none and value is None:
                 value = ""
-            return value
+            return value, None, None, None
 
         if read_type == ReadType.ROW:
             if not row:
@@ -236,7 +246,7 @@ class DataTable:
                 row_value = [cell.strip() if isinstance(cell, str) else cell for cell in row_value]
             if is_replace_none:
                 row_value = [cell if cell is not None else "" for cell in row_value]
-            return row_value
+            return None, row_value, None, None
 
         if read_type == ReadType.COLUMN:
             if not col:
@@ -247,7 +257,7 @@ class DataTable:
                 col_value = [cell.strip() if isinstance(cell, str) else cell for cell in col_value]
             if is_replace_none:
                 col_value = [cell if cell is not None else "" for cell in col_value]
-            return col_value
+            return None, None, col_value, None
 
         if read_type == ReadType.AREA:
             if not start_row or not start_col:
@@ -268,7 +278,7 @@ class DataTable:
                 ]
             if is_replace_none:
                 range_value = [[cell if cell is not None else "" for cell in row_data] for row_data in range_value]
-            return range_value
+            return None, None, None, range_value
 
     @staticmethod
     @validate_cell
@@ -649,7 +659,7 @@ class DataTable:
         # 写入到系统剪切板
         import pyperclip
 
-        _clipboard = DataTable.read_data(
+        _clipboard_outputs = DataTable.read_data(
             read_type=ReadType(copy_type.value),
             row=row,
             col=col,
@@ -659,8 +669,9 @@ class DataTable:
             end_col=end_col,
         )
 
+        _clipboard = _clipboard_outputs[_OUTPUT_INDEX[ReadType(copy_type.value)]]
         pyperclip.copy(str(_clipboard))
-        return _clipboard
+        return _clipboard_outputs
 
     @staticmethod
     @validate_cell
@@ -992,15 +1003,16 @@ class DataTable:
             if not start_row or not start_col:
                 raise DATAFRAME_EXPECTION(PARAMS_ERROR.format("遍历区域需要指定开始行列"), "遍历区域需要指定开始行列")
 
+        read_type = ReadType(loop_type.value)
         list_data = DataTable.read_data(
-            read_type=ReadType(loop_type.value),
+            read_type=read_type,
             row=row,
             col=col,
             start_row=start_row,
             start_col=start_col,
             end_row=end_row,
             end_col=end_col,
-        )
+        )[_OUTPUT_INDEX[read_type]]
 
         if not list_data:
             list_data = []
@@ -1516,7 +1528,7 @@ class DataTable:
                 start_col="A",
                 end_row=PyxlWrapper.get_max_row(),
                 end_col=index_to_col(PyxlWrapper.get_max_column() - 1),
-            )
+            )[_OUTPUT_INDEX[ReadType.AREA]]
             with open(file_path, "w", encoding="utf-8") as jsonfile:
                 json.dump(data, jsonfile, indent=4)
         else:
